@@ -19,6 +19,7 @@ public class Hotkeys
     public static final ConfigHotkey OPEN_CONFIG_GUI                    = new ConfigHotkey("openConfigGui",                     "X,V").apply(HOTKEY_KEY);
     public static final ConfigHotkey ELYTRA_SPEED_UP                  = new ConfigHotkey("elytraSpeedUp",                  "", KeybindSettings.PRESS_ALLOWEXTRA).apply(HOTKEY_KEY);
     public static final ConfigHotkey ELYTRA_SPEED_DOWN                  = new ConfigHotkey("elytraSpeedDown",                  "", KeybindSettings.PRESS_ALLOWEXTRA).apply(HOTKEY_KEY);
+    public static final ConfigHotkey ELYTRA_BREAK                  = new ConfigHotkey("elytraBreak",                  "", KeybindSettings.PRESS_ALLOWEXTRA).apply(HOTKEY_KEY);
 
     public static final List<ConfigHotkey> HOTKEY_LIST = ImmutableList.of(
             FARM,
@@ -26,6 +27,6 @@ public class Hotkeys
             ATTACK_HEALTH_LOWEST_GROWN_ANIMAL,
             OPEN_CONFIG_GUI,
             ELYTRA_SPEED_UP,
-            ELYTRA_SPEED_DOWN
+            ELYTRA_BREAK
     );
 }

@@ -4,6 +4,8 @@
   "package": "com.linearity.feedhelper.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "BaseTorchBlockMixin",
+    "WallTorchBlockMixin",
     "AbstractBlockAccessor",
     "BlindnessEffectFogModifierMixin",
     "ClientPlayerEntityMixin",
@@ -15,6 +17,7 @@
     "EnderDragonEntityAccessor",
     "EntityGlowMixin",
     "EntityMixin",
+    "WitherSkullMixin",
     "FogRendererMixin",
     "GameRendererAccessor",
     "GameRendererMixin",
@@ -28,8 +31,10 @@
     "VertexConsumerProviderImmediateAcccessor",
     "WorldRendererMixin",
     "AbstractArrowAccessor",
+    "AbstractArrowMixin",
     "ProjectileAccessor",
-    "FireworkRocketEntityAccessor"
+    "FireworkRocketEntityAccessor",
+    "FireworkRocketEntityMixin"
   ],
   "injectors": {
     "defaultRequire": 1

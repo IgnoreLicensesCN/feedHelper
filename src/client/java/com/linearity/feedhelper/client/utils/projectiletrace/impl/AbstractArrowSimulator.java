@@ -73,7 +73,7 @@ public class AbstractArrowSimulator implements IProjectileSimulator<@NotNull Abs
             shouldOnFire = false;
         }
 
-        return new ProjectileState(nextPos,nextVelocity,shouldOnFire,nextBlockPos,current.lifetime()+1,getHitResult(context,current,nextPos));
+        return new ProjectileState(nextPos,nextVelocity,shouldOnFire,nextBlockPos,current.lifetime()+1,getHitResult(context,current,nextPos),current.level());
     }
     public static FloatRange damageSimulate(Level atLevel, boolean isCritArrow, EntityHitResult hitResult, @Nullable ItemStack weaponStack, Vec3 velocity){
         var baseRange = damageSimulateBase(atLevel,isCritArrow,weaponStack,velocity);

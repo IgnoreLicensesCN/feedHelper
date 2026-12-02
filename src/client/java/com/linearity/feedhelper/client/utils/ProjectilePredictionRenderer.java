@@ -2,10 +2,12 @@ package com.linearity.feedhelper.client.utils;
 
 import com.linearity.feedhelper.client.mixin.FireworkRocketEntityAccessor;
 import com.linearity.feedhelper.client.utils.projectiletrace.HitResultFrameInfo;
+import com.linearity.feedhelper.client.utils.projectiletrace.MissHitResultForPos;
 import com.linearity.feedhelper.client.utils.projectiletrace.ProjectileSimulateContext;
 import com.linearity.feedhelper.client.utils.projectiletrace.ProjectileState;
 import com.linearity.feedhelper.client.utils.projectiletrace.additionalinfo.FireworkRocketAdditionalInfo;
 import com.linearity.feedhelper.client.utils.projectiletrace.impl.AbstractArrowSimulator;
+import com.linearity.feedhelper.config.Configs;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -25,17 +27,15 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.*;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Iterator;
 import java.util.List;
 
 import static com.linearity.feedhelper.client.FeedhelperClient.hitResultInfo;
-import static com.linearity.feedhelper.client.utils.RangingSystemRelated.predictArrowPath;
-import static com.linearity.feedhelper.client.utils.RangingSystemRelated.predictFireworkPath;
+import static com.linearity.feedhelper.client.utils.RangingSystemRelated.*;
 import static com.linearity.feedhelper.client.utils.projectiletrace.impl.AbstractArrowSimulator.arrowInertiaAtPosFunc;
-import static com.linearity.feedhelper.config.Configs.Generic.PREDICATE_PROJECTILE_TICKS;
+import static com.linearity.feedhelper.config.Configs.ProjectileTraceArgs.FIREWORK_BEAM_WIDTH;
 import static com.linearity.feedhelper.config.RangingSystemFeatureToggle.SHOW_ARROW_HIT_RESULT;
 
 public class ProjectilePredictionRenderer {
@@ -88,12 +88,8 @@ public class ProjectilePredictionRenderer {
             ){
 
         var startState = new ProjectileState(
-                startPos, velocity, startWithFire, BlockPosUtils.fromVec3(startPos), 0, new HitResult(startPos) {
-            @Override
-            public @NotNull Type getType() {
-                return Type.MISS;
-            }
-        }
+                startPos, velocity, startWithFire, BlockPosUtils.fromVec3(startPos), 0, new MissHitResultForPos(startPos),
+                player.level()
         );
         var context = new ProjectileSimulateContext<>(
                 world,
@@ -264,46 +260,35 @@ public class ProjectilePredictionRenderer {
             canHoldTicks = Math.max(10 * duration,accessor.feedhelper$getLifetime()) - lifetime;
         }
         var startState = new ProjectileState(
-                startPos, velocity, false, BlockPosUtils.fromVec3(startPos), lifetime, new HitResult(startPos) {
-            @Override
-            public @NotNull Type getType() {
-                return Type.MISS;
-            }
-        }
+                startPos,
+                velocity,
+                false,
+                BlockPosUtils.fromVec3(startPos),
+                lifetime,
+                new MissHitResultForPos(startPos),
+                world
         );
-        int pathLimit = PREDICATE_PROJECTILE_TICKS.getIntegerValue();
+        int pathLimit = Configs.ProjectileTraceArgs.FIREWORK_PREDICATE_TICKS;
         int pathSize = Math.min(pathLimit,canHoldTicks);
-        var path = predictFireworkPath(context, startState,pathSize);
-
         float[] color = getFireworkBeamColor(proj);
-
-        float beamWidth = 0.05f;
-        if (path.size() < 2) {
+        var last = renderPath(predictFireworkPath(context, startState,pathSize),color,color,FIREWORK_BEAM_WIDTH,matrices);
+        if (last == null) {
             return;
         }
-        var pathIterator = path.iterator();
-        var currentState = pathIterator.next();
-        var nextState = currentState;
         matrices.pushPose();
-        while (pathIterator.hasNext()) {
-            nextState = pathIterator.next();
-            Vec3 start = currentState.pos()
-                    .subtract(cameraPos);
-            Vec3 end = nextState.pos()
-                    .subtract(cameraPos);
-            RenderingUtils.renderBeam(matrices, start, end, color, beamWidth);
-            currentState = nextState;
-        }
-        Vec3 hitPos = currentState.pos()
+        Vec3 hitPos = last.pos()
                 .subtract(cameraPos);
         renderFireworkSphere(matrices, hitPos, info.radius(), color, 16);
-        info.submitExplodeHitEntityResults(world,currentState.hitResult().getLocation());
-
-        renderAdditionalFireworkPrediction(world, matrices, cameraPos, info, context, currentState, color, beamWidth);
+        info.submitExplodeHitEntityResults(world, last.hitResult().getLocation());
+//        renderAdditionalFireworkPrediction(world, matrices, cameraPos, info, context, last, color, beamWidth);
         matrices.popPose();
     }
 
-    private static void renderAdditionalFireworkPrediction(ClientLevel world, PoseStack matrices, Vec3 cameraPos, FireworkRocketAdditionalInfo info, ProjectileSimulateContext<FireworkRocketAdditionalInfo> context, ProjectileState currentState, float[] color, float beamWidth) {
+    private static void renderAdditionalFireworkPrediction(
+            ClientLevel world,
+            PoseStack matrices,
+            Vec3 cameraPos,
+            FireworkRocketAdditionalInfo info, ProjectileSimulateContext<FireworkRocketAdditionalInfo> context, ProjectileState currentState, float[] color, float beamWidth) {
         ProjectileState nextState;
         Iterator<ProjectileState> pathIterator;
         Vec3 hitPos;
@@ -342,7 +327,7 @@ public class ProjectilePredictionRenderer {
         }
     }
 
-    private static void renderFireworkSphere(PoseStack matrices, Vec3 hitPos, float info, float[] color, int latDivisions) {
+    public static void renderFireworkSphere(PoseStack matrices, Vec3 hitPos, float info, float[] color, int latDivisions) {
         matrices.pushPose();
         matrices.translate(hitPos.x, hitPos.y, hitPos.z);
         RenderingUtils.renderTransparentSphere(matrices, 0, 0, 0, info, color, latDivisions, latDivisions);
@@ -383,7 +368,7 @@ public class ProjectilePredictionRenderer {
     }
 
     private static final float[] NULL_FIREWORK_COLOR = {1,1,1,.5F};
-    private static float[] getFireworkBeamColor(@Nullable ItemStack proj) {
+    public static float[] getFireworkBeamColor(@Nullable ItemStack proj) {
         if (proj == null){return NULL_FIREWORK_COLOR;}
         float[] color = new float[]{1,1,1,.5F};
 

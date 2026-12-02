@@ -61,12 +61,7 @@ public interface IProjectileSimulator<E extends Entity> {
             }
         }
         if (hitResult == null){
-            hitResult = new HitResult(nextPos) {
-                @Override
-                public Type getType() {
-                    return Type.MISS;
-                }
-            };
+            hitResult = new MissHitResultForPos(nextPos);
         }
         return hitResult;
     }

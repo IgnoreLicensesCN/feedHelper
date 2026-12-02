@@ -21,7 +21,9 @@ public class EntityMixin {
         if (FeatureToggle.ENTITY_GLOWING.getBooleanValue()){
 
             Entity entity = (Entity) (Object) this;
-
+            if (!entity.level().isClientSide()) {
+                return;
+            }
             Integer result = EntityGlowUtils.getGlowColor(entity);
             if (result != null) {
                 cir.setReturnValue(result);
@@ -41,6 +43,7 @@ public class EntityMixin {
             Entity entity = (Entity) (Object) this;
             var player = Minecraft.getInstance().player;
             if (entity == player) {
+                assert player != null;
                 if (player.isFallFlying()){
                     cir.setReturnValue(false);
                 }
@@ -57,6 +60,7 @@ public class EntityMixin {
             Entity entity = (Entity) (Object) this;
             var player = Minecraft.getInstance().player;
             if (entity == player) {
+                assert player != null;
                 if (player.isFallFlying()){
                     cir.setReturnValue(false);
                 }

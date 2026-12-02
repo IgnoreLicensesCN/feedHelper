@@ -6,11 +6,8 @@ import com.google.gson.JsonObject;
 import fi.dy.masa.malilib.config.*;
 import fi.dy.masa.malilib.config.options.*;
 import fi.dy.masa.malilib.hotkeys.IHotkey;
-import fi.dy.masa.malilib.util.ActiveMode;
 import fi.dy.masa.malilib.util.FileUtils;
 import fi.dy.masa.malilib.util.JsonUtils;
-import fi.dy.masa.malilib.util.MessageOutputType;
-import fi.dy.masa.malilib.util.restrictions.UsageRestriction;
 
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -115,6 +112,20 @@ public class Configs implements IConfigHandler {
         saveToFile();
     }
 
+    public static class ProjectileTraceArgs {
+        public static final float[] ARROW_WITHOUT_FIRE_COLOR = {1f, 1f, 1f, 0.5f};
+        public static final float[] ARROW_WITH_FIRE_COLOR = {1f, 0x3E/255.f, 0, 0.5f};
+        public static final float ARROW_BEAM_WIDTH = 0.5f;
+        public static final int ARROW_PREDICATE_TICKS = 50;
+        public static final int FIREWORK_PREDICATE_TICKS = 60;
+        public static final float FIREWORK_BEAM_WIDTH = 0.5f;
+
+        public static final int WITHER_SKULL_PREDICATE_TICKS = 100;
+        public static final float[] WITHER_SKULL_CHARGED_COLOR = {1f, 0.15f, 0.75f, 0.5f};
+        public static final float[] WITHER_SKULL_NOT_CHARGED_COLOR = {0.8f, 0.3f, 0.3f, 0.45f};
+        public static final float WITHER_SKULL_BEAM_WIDTH = 0.5f;
+    }
+
     public static class Generic {
         public static final ConfigDouble ELYTRA_MAX_SPEED = new ConfigDouble("elytraMaxSpeed",8.).apply(GENERIC_KEY);
         public static final ConfigDouble ELYTRA_MIN_SPEED = new ConfigDouble("elytraMinSpeed",.1).apply(GENERIC_KEY);
@@ -124,6 +135,7 @@ public class Configs implements IConfigHandler {
         public static final ConfigDouble ELYTRA_CREATIVE_FLYING_DIRECTION_SPEED = new ConfigDouble("elytraCreativeFlyingDirectionSpeed",1.2).apply(GENERIC_KEY);
         public static final ConfigDouble ELYTRA_CREATIVE_SPRINT_SPEED_MULTIPLIER = new ConfigDouble("elytraCreativeFlyingSprintSpeedMultiplier",2).apply(GENERIC_KEY);
 
+        @Deprecated(forRemoval = true,since = "should separate")
         public static final ConfigInteger PREDICATE_PROJECTILE_TICKS = new ConfigInteger("predicateProjectileTicks",50).apply(GENERIC_KEY);
         public static final ImmutableList<IConfigBase> OPTIONS;
         public static final ImmutableList<IHotkey> HOTKEYS;

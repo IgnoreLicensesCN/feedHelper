@@ -68,7 +68,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static com.linearity.feedhelper.client.utils.InventoryUtils.equipToHandIf;
 import static com.linearity.feedhelper.client.utils.RangingSystemRelated.*;
 
-//TODO:Elytra force stop key.
+
 public class FeedhelperClient implements ClientModInitializer {
     public static final String MOD_ID = "feedhelper";
     public static final String MOD_NAME = "feedHelper";
@@ -238,6 +238,8 @@ public class FeedhelperClient implements ClientModInitializer {
         }
     }
 
+    public static final Set<Item> ITEMS_CONSIDERED_TORCH = Set.of(Items.TORCH,Items.LANTERN,Items.JACK_O_LANTERN);
+
     public static void autoTorchLoop(Minecraft client) {
         var player = client.player;
         var world = client.level;
@@ -246,13 +248,14 @@ public class FeedhelperClient implements ClientModInitializer {
 
         InteractionHand hand = InteractionHand.MAIN_HAND;
         ItemStack handStack = player.getMainHandItem();
-        if (handStack.isEmpty() || !handStack.is(Items.TORCH)) {
+        if (handStack.isEmpty() || !ITEMS_CONSIDERED_TORCH.contains(handStack.getItem())) {
             handStack = player.getOffhandItem();
-            if (handStack.isEmpty() || !handStack.is(Items.TORCH)) {
+            if (handStack.isEmpty() || !ITEMS_CONSIDERED_TORCH.contains(handStack.getItem())) {
                 return; // 双手都没有火把
             }
             hand = InteractionHand.OFF_HAND;
         }
+        if (!(handStack.getItem() instanceof BlockItem blockItem)){return;}
 
         double reach = player.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE) - 1.2;
         int radius = (int) Math.ceil(reach);
@@ -295,10 +298,10 @@ public class FeedhelperClient implements ClientModInitializer {
                         }
 
 // 原本的判断：如果太亮直接跳过
-                        if (light > 7) continue;
+                        if (light > 0) continue;
 
                         // 判断火把是否能放
-                        if (((AbstractBlockAccessor)Blocks.TORCH).invokeCanPlaceAt(targetState, world, targetPos)) {
+                        if (((AbstractBlockAccessor)blockItem.getBlock()).invokeCanPlaceAt(targetState, world, targetPos)) {
                             BlockHitResult hitResult = new BlockHitResult(
                                     targetPos.getCenter(),
                                     dir,
@@ -396,7 +399,7 @@ public class FeedhelperClient implements ClientModInitializer {
                         BlockState state = world.getBlockState(mutable);
                         Block block = state.getBlock();
                         if (!placesToPlantWithItems.isEmpty()){
-                            Set<BlockPos> entriesToRemove = new HashSet<>();
+//                            Set<BlockPos> entriesToRemove = new HashSet<>();
                             for (Map.Entry<BlockPos, Item> entry : placesToPlantWithItems.entrySet()) {
                                 if (equipSeedToOffhand(player, entry.getValue(),client)) {
                                     BlockHitResult hit = new BlockHitResult(
@@ -410,12 +413,12 @@ public class FeedhelperClient implements ClientModInitializer {
                                             InteractionHand.OFF_HAND,
                                             hit
                                     );
-                                    entriesToRemove.add(entry.getKey());
+//                                    entriesToRemove.add(entry.getKey());
                                 }
                             }
-                            for (BlockPos pos : entriesToRemove) {
-                                placesToPlantWithItems.remove(pos);
-                            }
+//                            for (BlockPos pos : entriesToRemove) {
+//                                placesToPlantWithItems.remove(pos);
+//                            }
                         }
 
                         if ((block instanceof CropBlock crop)) {
@@ -579,31 +582,12 @@ public class FeedhelperClient implements ClientModInitializer {
         // 副手是剪刀时，尝试剪附近的羊
         ItemStack offhand = player.getOffhandItem();
         if (offhand.is(Items.SHEARS)) {
-            // 使用玩家交互范围作为判定半径
             AABB box = player.getBoundingBox().inflate(reach);
             var sheepList = client.level.getEntitiesOfClass(Sheep.class, box, s -> !s.isSheared() && !s.isBaby());
-
             for (Sheep sheep : sheepList) {
-                // 模拟右键互动
                 client.gameMode.interact(player, sheep, InteractionHand.OFF_HAND);
             }
         }
-//        if (Set.of(
-//                Items.WOODEN_SWORD,
-//                Items.STONE_SWORD,
-//                Items.IRON_SWORD,
-//                Items.GOLDEN_SWORD,
-//                Items.DIAMOND_SWORD,
-//                Items.NETHERITE_SWORD
-//            ).contains(player.getMainHandStack().getItem())
-//        ) {
-//            Box box = player.getBoundingBox().expand(reach);
-//            var toAttack = client.world.getEntitiesByClass(Entity.class, box, s -> s instanceof Monster || s instanceof HostileEntity);
-//
-//            for (var beingAttack : toAttack) {
-//                client.interactionManager.attackEntity(player, beingAttack);
-//            }
-//        }
     }
 
     public static final AtomicLong considerReleaseShieldTimestamp = new AtomicLong(0);

@@ -75,7 +75,8 @@ public class FireworkSimulator implements IProjectileSimulator<@NotNull Firework
                 previousProjectileState.onFire(),
                 BlockPosUtils.fromVec3(nextPos),
                 previousProjectileState.lifetime() + 1,
-                hitResult
+                hitResult,
+                previousProjectileState.level()
         );
     }
 }

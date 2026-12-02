@@ -4,6 +4,7 @@ import static com.linearity.feedhelper.config.Configs.Generic.AVOID_ELYTRA_COLLI
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -11,17 +12,49 @@ import net.minecraft.world.phys.Vec3;
 
 public class ElytraHelper {
 
-    public static void avoidElytraCollisionLoop(Minecraft client) {
+    public static boolean shouldAvoidElytraCollision(Minecraft client) {
         var player = client.player;
         var world = client.level;
-        if (player == null || world == null) return;
-        if (!player.isFallFlying()) return;
+        if (player == null || world == null) {
+            return false;
+        }
+        if (!player.isFallFlying()) {
+            return false;
+        }
 
         Vec3 vel = player.getDeltaMovement();
 
         double minSpeed = AVOID_ELYTRA_COLLISION_MIN_SPEED.getDoubleValue();
-        // 飞太慢，不需要反射
-        if (vel.lengthSqr() < minSpeed*minSpeed) return;
+        if (vel.lengthSqr() < minSpeed * minSpeed){return false;}
+        var startPos = player.position();
+        var currentVelocity = player.getDeltaMovement();
+        Vec3 futurePos = startPos.add(currentVelocity.scale(5));
+
+        BlockHitResult hr = world.clip(new ClipContext(
+                startPos,
+                futurePos,
+                ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE,
+                player
+        ));
+
+        if (hr.getType() != HitResult.Type.BLOCK && hr.getType() != HitResult.Type.ENTITY) {
+            return false;
+        }
+        return true;
+    }
+    public static void avoidElytraCollisionLoop(Minecraft client) {
+        if (!shouldAvoidElytraCollision(client)){
+            return;
+        }
+        var player = client.player;
+        var world = client.level;
+        if (player == null || world == null) {
+            return;
+        }
+        double minSpeed = AVOID_ELYTRA_COLLISION_MIN_SPEED.getDoubleValue();
+
+        Vec3 vel = player.getDeltaMovement();
 
         Vec3 startPos = player.position();
 
@@ -80,5 +113,37 @@ public class ElytraHelper {
             player.setYRot(targetYaw);
             player.setXRot(targetPitch);
         }
+    }
+
+    public static void avoidElytraCollisionWithBreakLoop(Minecraft client){
+        if (!shouldAvoidElytraCollision(client)){
+            return;
+        }
+        var player = client.player;
+        var world = client.level;
+        if (player == null || world == null) {
+            return;
+        }
+        if (!player.isFallFlying()) {
+            return;
+        }
+
+        Vec3 vel = player.getDeltaMovement();
+
+//        double minSpeed = AVOID_ELYTRA_COLLISION_MIN_SPEED.getDoubleValue();
+        player.setDeltaMovement(vel.scale(0.5));
+    }
+
+    public static void elytraBreak(){
+        var client = Minecraft.getInstance();
+        var world = client.level;
+        if (world == null) {return;}
+        var player = client.player;
+        if (player == null) {return;}
+        if (!player.isFallFlying()) {
+            return;
+        }
+        player.connection.send(new ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
+        player.stopFallFlying();
     }
 }

@@ -3,11 +3,12 @@ package com.linearity.feedhelper.client.utils;
 import com.linearity.feedhelper.client.mixin.AbstractArrowAccessor;
 import com.linearity.feedhelper.client.mixin.CreeperEntityAccessor;
 import com.linearity.feedhelper.client.utils.projectiletrace.IProjectileSimulator;
+import com.linearity.feedhelper.client.utils.projectiletrace.MissHitResultForPos;
 import com.linearity.feedhelper.client.utils.projectiletrace.ProjectileSimulateContext;
 import com.linearity.feedhelper.client.utils.projectiletrace.ProjectileState;
-import com.linearity.feedhelper.client.utils.projectiletrace.additionalinfo.FireworkRocketAdditionalInfo;
 import com.linearity.feedhelper.client.utils.projectiletrace.impl.AbstractArrowSimulator;
 import com.linearity.feedhelper.client.utils.projectiletrace.impl.FireworkSimulator;
+import com.linearity.feedhelper.config.Configs;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -16,16 +17,13 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.MagmaCube;
 import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.hurtingprojectile.DragonFireball;
 import net.minecraft.world.entity.projectile.hurtingprojectile.SmallFireball;
-import net.minecraft.world.entity.projectile.hurtingprojectile.WitherSkull;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
@@ -37,7 +35,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 import java.util.*;
@@ -45,7 +43,7 @@ import java.util.*;
 import static com.linearity.feedhelper.client.utils.ProjectilePredictionRenderer.*;
 import static com.linearity.feedhelper.client.utils.RenderingUtils.*;
 import static com.linearity.feedhelper.client.utils.projectiletrace.impl.AbstractArrowSimulator.arrowInertiaAtPosFunc;
-import static com.linearity.feedhelper.config.Configs.Generic.PREDICATE_PROJECTILE_TICKS;
+import static com.linearity.feedhelper.config.Configs.ProjectileTraceArgs.FIREWORK_PREDICATE_TICKS;
 import static com.linearity.feedhelper.config.RangingSystemFeatureToggle.SHOW_CREEPER_RANGE;
 
 public class RangingSystemRelated {
@@ -62,19 +60,20 @@ public class RangingSystemRelated {
         var camera = client.getEntityRenderDispatcher().camera;
         if (camera == null) return;
 
-        var cameraPos = camera.position();
-
         for (Entity entity : world.entitiesForRendering()) {
-            if (entity instanceof DragonFireball fireball) {
-                renderDragonFireballHitRange(client,world,fireball, matrices, tickDelta);
+            if (entity instanceof IProjectileSimulationSupported supported){
+                if (supported.feedhelper$supportsPorjectileSimulation()){
+                    supported.feedhelper$renderSimulationResult(client, matrices);
+                }
                 continue;
             }
-            if (entity instanceof WitherSkull skull) {
-                renderWitherFiringSkullHitRange(client,world,skull, matrices, tickDelta, cameraPos);
+
+            if (entity instanceof DragonFireball fireball) {
+                renderDragonFireballHitRange(client,world,fireball, matrices);
                 continue;
             }
             if (entity instanceof Slime slime){
-                renderSlimeJumping(client,world,slime, matrices, tickDelta);
+                renderSlimeJumping(client,world,slime, matrices);
                 continue;
             }
             if (entity instanceof Creeper creeper) {
@@ -83,22 +82,6 @@ public class RangingSystemRelated {
             }
             if (entity instanceof SmallFireball smallFireball){
                 renderSmallFireballHitLocation(client,world,smallFireball, matrices);
-                continue;
-            }
-            if (entity instanceof AbstractArrow arrow){
-                renderArrowPredictedPath(client, arrow, matrices);
-                continue;
-            }
-            if (entity instanceof FireworkRocketEntity rocket){
-                renderFireworkPrediction(
-                        world,
-                        matrices,
-                        cameraPos,
-                        rocket.getItem(),
-                        rocket.position(),
-                        rocket.getDeltaMovement(),
-                        FireworkRocketAdditionalInfo.of(rocket)
-                );
                 continue;
             }
             if (entity instanceof Player player){
@@ -151,12 +134,14 @@ public class RangingSystemRelated {
     }
 
     public static List<ProjectileState> predictArrowPath(AbstractArrow arrow, int maxTicks) {
-        ProjectileState state = new ProjectileState(arrow.position(),arrow.getDeltaMovement(),arrow.isOnFire(),arrow.blockPosition(),0,new HitResult(arrow.position()) {
-            @Override
-            public @NotNull Type getType() {
-                return Type.MISS;
-            }
-        });
+        ProjectileState state = new ProjectileState(
+                arrow.position(),arrow.getDeltaMovement(),
+                arrow.isOnFire(),
+                arrow.blockPosition(),
+                0,
+                new MissHitResultForPos(arrow.position()),
+                arrow.level()
+        );
         var accessor = (AbstractArrowAccessor) arrow;
         var context = new ProjectileSimulateContext<>(
                 (ClientLevel) arrow.level(),
@@ -171,13 +156,13 @@ public class RangingSystemRelated {
     }
 
     public static List<ProjectileState> predictFireworkPath(ProjectileSimulateContext<?> context, ProjectileState startState){
-        return predictFireworkPath(context,startState,PREDICATE_PROJECTILE_TICKS.getIntegerValue());
+        return predictFireworkPath(context,startState,FIREWORK_PREDICATE_TICKS);
     }
     public static List<ProjectileState> predictFireworkPath(ProjectileSimulateContext<?> context, ProjectileState startState, int maxTicks){
         return predictPath(context,startState,maxTicks, FireworkSimulator.INSTANCE);
     }
     public static List<ProjectileState> predictArrowPath(ProjectileSimulateContext<?> context, ProjectileState startState){
-        return predictArrowPath(context,startState,PREDICATE_PROJECTILE_TICKS.getIntegerValue());
+        return predictArrowPath(context,startState, Configs.ProjectileTraceArgs.ARROW_PREDICATE_TICKS);
     }
     public static List<ProjectileState> predictArrowPath(ProjectileSimulateContext<?> context, ProjectileState startState, int maxTicks){
         return predictPath(context,startState,maxTicks,AbstractArrowSimulator.INSTANCE);
@@ -224,30 +209,36 @@ public class RangingSystemRelated {
             }
         }
     }
-
-
-    public static void renderArrowPredictedPath(
-            Minecraft client,
-            AbstractArrow arrow,//we resolved trident
+    public static void renderEndPointDefault(
+            ProjectileState state,
+            float[] color,
             PoseStack matrices
-    ) {
-        var camera = client.getEntityRenderDispatcher().camera;
+    ){
+        var camera = Minecraft.getInstance().getEntityRenderDispatcher().camera;
         if (camera == null) return;
         var cameraPos = camera.position();
-
-        if (arrow.getDeltaMovement().lengthSqr() < 1e-6) return;
-
-        // 按 tick 预测箭的路径，最多 50 tick（可调）
-        var path = predictArrowPath(arrow, PREDICATE_PROJECTILE_TICKS.getIntegerValue());
-        if (path.size() < 2) return;
+        Vec3 hitPos = state.pos().subtract(cameraPos);
+        float radius = 0.5f; // 小球半径
+        matrices.pushPose();
+        matrices.translate(hitPos.x, hitPos.y, hitPos.z);
+        RenderingUtils.renderTransparentSphere(matrices, 0, 0, 0, radius, color, 8, 8);
+        matrices.popPose();
+    }
+    public static @Nullable ProjectileState /*lastState*/ renderPath(
+            List<ProjectileState> path,
+            final float[] color,
+            final float[] firedColor,
+            float beamWidth,
+            PoseStack matrices
+    ){
+        if (path.isEmpty()) return null;
+        var camera = Minecraft.getInstance().getEntityRenderDispatcher().camera;
+        if (camera == null) return path.getFirst();
+        var cameraPos = camera.position();
+        if (path.size() < 2) return path.getFirst();
         var pathIterator = path.iterator();
         var currentState = pathIterator.next();
         var nextState = currentState;
-
-        // 颜色和宽度
-        final float[] color = new float[]{1f, 1f, 1f, 0.5f};
-        final float[] firedColor = new float[]{1f, 0x3E/255.f, 0, 0.5f};
-        float beamWidth = 0.5f;
 
         // 遍历路径渲染每一段光束
         matrices.pushPose();
@@ -262,14 +253,7 @@ public class RangingSystemRelated {
             currentState = nextState;
         }
         matrices.popPose();
-
-        // 可选：在终点渲染小球表示撞击点
-        Vec3 hitPos = currentState.pos().subtract(cameraPos);
-        float radius = 0.5f; // 小球半径
-        matrices.pushPose();
-        matrices.translate(hitPos.x, hitPos.y, hitPos.z);
-        RenderingUtils.renderTransparentSphere(matrices, 0, 0, 0, radius, color, 8, 8);
-        matrices.popPose();
+        return currentState;
     }
 
     public static void renderCreeperBoomRange(Minecraft client,
@@ -312,8 +296,7 @@ public class RangingSystemRelated {
     public static void renderSlimeJumping(Minecraft client,
                                           ClientLevel world,
                                           Slime slime,
-                                          PoseStack matrices,
-                                          float tickDelta) {
+                                          PoseStack matrices) {
 
         float[] color = slime instanceof MagmaCube
                 ? new float[]{1.f, 0xa5 / 255.f, 0x50 / 255.f, 1f}
@@ -384,8 +367,7 @@ public class RangingSystemRelated {
 
     public static void renderDragonFireballHitRange(Minecraft client,
                                                     ClientLevel world,DragonFireball fireball,
-                                                    PoseStack matrices,
-                                                    float tickDelta) {
+                                                    PoseStack matrices) {
         var camera = client.getEntityRenderDispatcher().camera;
         if (camera == null) return;
         var cameraPos = camera.position();
@@ -413,100 +395,6 @@ public class RangingSystemRelated {
                 hitPos.subtract(cameraPos),
                 color,
                 beamWidth);
-    }
-
-    public static void renderWitherFiringSkullHitRange(Minecraft client,
-                                                       ClientLevel world,
-                                                       WitherSkull skull,
-                                                       PoseStack matrices,
-                                                       float tickDelta,
-                                                       Vec3 cameraPos) {
-        Vec3 startPos = skull.position().subtract(cameraPos);
-        Vec3 velocity = skull.getDeltaMovement();
-
-        boolean charged = skull.isDangerous();
-        Vec3 hitPos = predictWitherSkullHitPos(skull.position(), velocity, world, charged)
-                .subtract(cameraPos);
-
-        float radius = 2.0f;   // WitherSkull 爆炸范围
-
-        // 配色：带Charged的我们做紫色些
-        float[] color = charged ?
-                new float[]{1f, 0.15f, 0.75f, 0.5f} :
-                new float[]{0.8f, 0.3f, 0.3f, 0.45f};
-
-        // 绘制落点球体
-        matrices.pushPose();
-        matrices.translate(hitPos.x, hitPos.y, hitPos.z);
-        RenderingUtils.renderTransparentSphere(
-                matrices,
-                0, 0, 0,
-                radius,
-                color,
-                16, 16
-        );
-        RenderingUtils.renderTransparentSphere(
-                matrices,
-                0, 0, 0,
-                radius*2,
-                color,
-                16, 16
-        );
-        matrices.popPose();
-
-        // 光束：从 Skulll 当前到落点位置
-        RenderingUtils.renderBeam(
-                matrices,
-                startPos,
-                hitPos,
-                color,
-                0.05f
-        );
-    }
-
-    @Deprecated(forRemoval = true)
-    public static Vec3 predictWitherSkullHitPos(Vec3 startPos, Vec3 velocity, ClientLevel world, boolean charged) {
-        Vec3 pos = startPos;
-        Vec3 vel = velocity;
-        float drag = charged ? 0.73f : 0.99f;   // WitherSkull 的阻力设定
-
-        for (int i = 0; i < 200; i++) {
-            Vec3 nextPos = pos.add(vel);
-
-            // 方块碰撞
-            BlockHitResult blockHit = world.clip(new ClipContext(
-                    pos, nextPos,
-                    ClipContext.Block.OUTLINE,
-                    ClipContext.Fluid.ANY,
-                    CollisionContext.empty()
-            ));
-
-            if (blockHit.getType() != HitResult.Type.MISS) {
-                BlockPos bp = blockHit.getBlockPos();
-                return new Vec3(
-                        bp.getX() + 0.5,
-                        bp.getY() + 0.5,
-                        bp.getZ() + 0.5
-                );
-            }
-
-            // 实体检测（可选，凋灵弹接触生物就爆）
-            for (Entity e : world.entitiesForRendering()) {
-                if (!(e instanceof LivingEntity)) continue;
-
-                Optional<Vec3> hit = e.getBoundingBox().clip(pos, nextPos);
-                if (hit.isPresent()) {
-                    return hit.get();
-                }
-            }
-
-            // 更新
-            pos = nextPos;
-            vel = vel.scale(drag);
-        }
-
-        // 没撞到，认为飞到这里结束
-        return pos;
     }
 
     @Deprecated(forRemoval = true)

@@ -8,6 +8,7 @@ import fi.dy.masa.malilib.hotkeys.KeyAction;
 import net.minecraft.client.Minecraft;
 
 import static com.linearity.feedhelper.client.FeedhelperClient.*;
+import static com.linearity.feedhelper.client.utils.ElytraHelper.elytraBreak;
 import static com.linearity.feedhelper.config.Hotkeys.*;
 
 public class Callbacks {
@@ -27,6 +28,10 @@ public class Callbacks {
         }));
         ATTACK_HEALTH_LOWEST_GROWN_ANIMAL.getKeybind().setCallback(((keyAction, iKeybind) -> {
             tryAttackHealthLowestGrownAnimal(client);
+            return true;
+        }));
+        ELYTRA_BREAK.getKeybind().setCallback(((keyAction, iKeybind) -> {
+            elytraBreak();
             return true;
         }));
     }

@@ -32,10 +32,13 @@ public enum FeatureToggle implements IHotkeyTogglable, IConfigNotifiable<IConfig
     AUTO_TORCH  ("autoTorch",         false, ""),
     AVOID_BREAK_TORCH_WHEN_HOLD_PICKAXE  ("avoidBreakTorchWhenHoldPickaxe",         false, ""),
     AVOID_ELYTRA_COLLISION("avoidElytraCollision",         false, ""),
+    AVOID_ELYTRA_COLLISION_WITH_BREAK("avoidElytraCollisionWithBreak",         false, ""),
     AVOID_ELYTRA_RESISTANCE("avoidElytraResistance",         false, ""),
     DISABLE_FOG("disableDarknessFog",         false, ""),
     AUTO_CHANGE_CROSSBOW("autoChangeCrossbow",         false, ""),
     ELYTRA_CREATIVE_FLYING("elytraCreativeFlying",         false, ""),
+    AVOID_KNOCKBACK("avoidKnockback",         false, ""),
+    AVOID_KNOCKBACK_ELYTRA("avoidKnockbackElytra",         true, ""),
     ;
 
     public static final ImmutableList<FeatureToggle> VALUES = ImmutableList.copyOf(values());

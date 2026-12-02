@@ -21,24 +21,13 @@ import net.minecraft.world.level.Level;
 @Mixin(CrossbowItem.class)
 public class CrossbowItemMixin {
 
-    @Inject(
-            method = "performShooting",
-            at = @At("TAIL")
-    )
-    public void changeToFilledCrossbow(Level world, LivingEntity shooter, InteractionHand hand, ItemStack stack, float speed, float divergence, LivingEntity target, CallbackInfo ci){
-        if (AUTO_CHANGE_CROSSBOW.getBooleanValue()){
-
-            equipToHandIf(
-                    (invStack) -> {
-                        if (invStack.getItem() instanceof CrossbowItem){
-                            ChargedProjectiles chargedProjectilesComponent = invStack.get(DataComponents.CHARGED_PROJECTILES);
-                            return chargedProjectilesComponent != null && !chargedProjectilesComponent.isEmpty();
-                        }
-                        return false;
-                    }, Minecraft.getInstance(),hand
-            );
-        }
-    }
+//    @Inject(
+//            method = "performShooting",
+//            at = @At("TAIL")
+//    )
+//    public void changeToFilledCrossbow(Level world, LivingEntity shooter, InteractionHand hand, ItemStack stack, float speed, float divergence, LivingEntity target, CallbackInfo ci){
+//
+//    }
     @Inject(
             method = "onUseTick",
             at = @At("TAIL")
