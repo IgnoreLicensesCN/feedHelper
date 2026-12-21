@@ -1,5 +1,8 @@
 package com.linearity.feedhelper.client.mixin;
 
+import net.minecraft.core.Holder;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffect;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -81,8 +84,8 @@ public abstract class LivingEntityMixin {
             at = @At("HEAD"),
             cancellable = true
     )
-    public void takeKnockback(double strength, double x, double z, CallbackInfo ci){
-        if (AVOID_ELYTRA_RESISTANCE.getBooleanValue()){
+    public void takeKnockback(double power, double xd, double zd, final DamageSource source, final float damage, final boolean comesFromEffect, CallbackInfo ci){
+        if (AVOID_ELYTRA_RESISTANCE.getBooleanValue() && ((Object)this) == Minecraft.getInstance().player){
             ci.cancel();
         }
     }
@@ -92,7 +95,7 @@ public abstract class LivingEntityMixin {
             at = @At("HEAD"),
             cancellable = true
     )
-    public void getEffectFadeFactor(CallbackInfoReturnable<Float> cir){
+    public void getEffectFadeFactor(final Holder<MobEffect> effect, final float partialTicks,CallbackInfoReturnable<Float> cir){
         if (DISABLE_FOG.getBooleanValue()){
             cir.setReturnValue(0.f);
         }

@@ -11,15 +11,13 @@ import com.linearity.feedhelper.config.Configs;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BowItem;
-import net.minecraft.world.item.CrossbowItem;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.ChargedProjectiles;
 import net.minecraft.world.item.component.FireworkExplosion;
 import net.minecraft.world.item.component.Fireworks;
@@ -41,7 +39,7 @@ import static com.linearity.feedhelper.config.RangingSystemFeatureToggle.SHOW_AR
 public class ProjectilePredictionRenderer {
     public static void renderProjectilePath(
             Level world,
-            PoseStack matrices, List<ProjectileState> path, Vec3 cameraPos,
+            PoseStack matrices, SubmitNodeCollector collector, List<ProjectileState> path, Vec3 cameraPos,
             float[] color, double beamWidth, float sphereRadius
     ) {
         if (path.isEmpty()) return;
@@ -56,14 +54,14 @@ public class ProjectilePredictionRenderer {
                     .subtract(cameraPos);
             Vec3 end = nextState.pos()
                     .subtract(cameraPos);
-            RenderingUtils.renderBeam(matrices, start, end, color, (float) beamWidth);
+            RenderingUtils.renderBeam(matrices,collector, start, end, color, (float) beamWidth);
             currentState = nextState;
         }
 
         // 渲染终点小球
         Vec3 hitPos = nextState.pos()
                 .subtract(cameraPos);
-        renderFireworkSphere(matrices, hitPos, sphereRadius, color, 8);
+        renderFireworkSphere(matrices,collector, hitPos, sphereRadius, color, 8);
     }
 
     private static boolean hasFlame(ClientLevel level, ItemStack stack) {
@@ -77,7 +75,7 @@ public class ProjectilePredictionRenderer {
     public static void renderPlayerAbstractArrowPrediction(
             Player player,
             @Nullable ItemStack weaponStack,
-            ClientLevel world, PoseStack matrices,
+            ClientLevel world, PoseStack matrices,SubmitNodeCollector collector,
             float[] color, double beamWidth, float sphereRadius,
             Vec3 cameraPos,
             Vec3 startPos,
@@ -102,7 +100,7 @@ public class ProjectilePredictionRenderer {
         );
         var path = predictArrowPath(context, startState);
 
-        renderProjectilePath(world,matrices, path, cameraPos,color,beamWidth,sphereRadius);
+        renderProjectilePath(world,matrices,collector, path, cameraPos,color,beamWidth,sphereRadius);
 
 
         var hitResult = path.getLast().hitResult();
@@ -127,7 +125,7 @@ public class ProjectilePredictionRenderer {
     }
     public static void renderPlayerBowPrediction(
             Player player, ItemStack bow,
-            ClientLevel world, PoseStack matrices,
+            ClientLevel world, PoseStack matrices,SubmitNodeCollector collector,
             Vec3 cameraPos
     ) {
         int useTicks = player.getTicksUsingItem();
@@ -143,7 +141,7 @@ public class ProjectilePredictionRenderer {
                 player,
                 bow,
                 world,
-                matrices,
+                matrices,collector,
                 new float[]{1f, 0.9f, 0.1f, 0.5f},
                 0.1,
                 0.5f,
@@ -151,7 +149,7 @@ public class ProjectilePredictionRenderer {
                 startPos,
                 velocity,
                 startWithFire,
-                EntityType.ARROW.getSpawnAABB(0,0,0),
+                EntityTypes.ARROW.getSpawnAABB(0,0,0),
                 arrowInertiaAtPosFunc(world,0.6F,0.99F)
         );
     }
@@ -160,7 +158,7 @@ public class ProjectilePredictionRenderer {
             Player player,
             ItemStack weaponStack,
             ClientLevel world,
-            PoseStack matrices,
+            PoseStack matrices,SubmitNodeCollector collector,
             Vec3 cameraPos,
             float tickDelta
     ) {
@@ -178,7 +176,7 @@ public class ProjectilePredictionRenderer {
 
         float[] angles = multishot ? new float[]{0f, 10f, -10f} : new float[]{0f};
 
-        Vec3 startPos = player.getEyePosition();
+        Vec3 startPos = player.getEyePosition().add(0,-0.1,0);
         float yaw = player.getViewYRot(tickDelta);
         float pitch = player.getViewXRot(tickDelta);
         double yawRad = Math.toRadians(-yaw);
@@ -196,7 +194,7 @@ public class ProjectilePredictionRenderer {
                 -Math.sin(yawRad)
         ).normalize();
 
-        for (ItemStack proj : projectiles.getItems()) {
+        for (var proj : projectiles.items()) {
             for (float angleDeg : angles) {
                 double angleRad = Math.toRadians(angleDeg);
                 Vec3 rotated = look.scale(Math.cos(angleRad))
@@ -211,7 +209,7 @@ public class ProjectilePredictionRenderer {
                             player,
                             weaponStack,
                             world,
-                            matrices,
+                            matrices,collector,
                             new float[]{1f, 0.9f, 0.1f, 0.5f},
                             0.1,
                             0.5f,
@@ -219,11 +217,11 @@ public class ProjectilePredictionRenderer {
                             startPos,
                             velocity,
                             hasFlame(world, weaponStack),
-                            EntityType.ARROW.getSpawnAABB(0,0,0),
+                            EntityTypes.ARROW.getSpawnAABB(0,0,0),
                             arrowInertiaAtPosFunc(world,0.6F,0.99F)
                     );
                 } else {
-                    renderFireworkPrediction(world, matrices, cameraPos, proj, startPos, velocity, FireworkRocketAdditionalInfo.of(true, proj));
+                    renderFireworkPrediction(world, matrices,collector, cameraPos, proj, startPos, velocity, FireworkRocketAdditionalInfo.of(true, proj));
                 }
             }
         }
@@ -231,9 +229,9 @@ public class ProjectilePredictionRenderer {
 
     public static void renderFireworkPrediction(
             ClientLevel world,
-            PoseStack matrices,
+            PoseStack matrices,SubmitNodeCollector collector,
             Vec3 cameraPos,
-            ItemStack proj,
+            ItemStackTemplate proj,
             Vec3 startPos,
             Vec3 velocity,
             FireworkRocketAdditionalInfo info
@@ -245,7 +243,7 @@ public class ProjectilePredictionRenderer {
                 _any -> 1.F,
                 false,
                 0,
-                EntityType.FIREWORK_ROCKET.getSpawnAABB(0, 0, 0),
+                EntityTypes.FIREWORK_ROCKET.getSpawnAABB(0, 0, 0),
                 info
         );
         var canHoldTicks = info.lifetimeLimit();
@@ -270,23 +268,23 @@ public class ProjectilePredictionRenderer {
         );
         int pathLimit = Configs.ProjectileTraceArgs.FIREWORK_PREDICATE_TICKS;
         int pathSize = Math.min(pathLimit,canHoldTicks);
-        float[] color = getFireworkBeamColor(proj);
-        var last = renderPath(predictFireworkPath(context, startState,pathSize),color,color,FIREWORK_BEAM_WIDTH,matrices);
+        float[] color = getFireworkBeamColor(proj.create());
+        var last = renderPath(predictFireworkPath(context, startState,pathSize),color,color,FIREWORK_BEAM_WIDTH,matrices,collector);
         if (last == null) {
             return;
         }
         matrices.pushPose();
         Vec3 hitPos = last.pos()
                 .subtract(cameraPos);
-        renderFireworkSphere(matrices, hitPos, info.radius(), color, 16);
-        info.submitExplodeHitEntityResults(world, last.hitResult().getLocation());
+        renderFireworkSphere(matrices,collector, hitPos, info.radius(), color, 16);
+        info.submitExplodeHitEntityResults(world, last.hitResult() == null ? hitPos: last.hitResult().getLocation());
 //        renderAdditionalFireworkPrediction(world, matrices, cameraPos, info, context, last, color, beamWidth);
         matrices.popPose();
     }
 
     private static void renderAdditionalFireworkPrediction(
             ClientLevel world,
-            PoseStack matrices,
+            PoseStack matrices,SubmitNodeCollector collector,
             Vec3 cameraPos,
             FireworkRocketAdditionalInfo info, ProjectileSimulateContext<FireworkRocketAdditionalInfo> context, ProjectileState currentState, float[] color, float beamWidth) {
         ProjectileState nextState;
@@ -318,19 +316,19 @@ public class ProjectilePredictionRenderer {
                         .subtract(cameraPos);
                 Vec3 end = nextState.pos()
                         .subtract(cameraPos);
-                RenderingUtils.renderBeam(matrices, start, end, color, beamWidth);
+                RenderingUtils.renderBeam(matrices,collector, start, end, color, beamWidth);
                 currentState = nextState;
             }
             hitPos = currentState.pos().subtract(cameraPos);
-            renderFireworkSphere(matrices, hitPos, info.radius(), color, 16);
+            renderFireworkSphere(matrices,collector, hitPos, info.radius(), color, 16);
             info.submitExplodeHitEntityResults(world, currentState.hitResult().getLocation());
         }
     }
 
-    public static void renderFireworkSphere(PoseStack matrices, Vec3 hitPos, float info, float[] color, int latDivisions) {
+    public static void renderFireworkSphere(PoseStack matrices,SubmitNodeCollector collector, Vec3 hitPos, float info, float[] color, int latDivisions) {
         matrices.pushPose();
         matrices.translate(hitPos.x, hitPos.y, hitPos.z);
-        RenderingUtils.renderTransparentSphere(matrices, 0, 0, 0, info, color, latDivisions, latDivisions);
+        RenderingUtils.renderTransparentSphere(matrices,collector, 0, 0, 0, info, color, latDivisions, latDivisions);
         matrices.popPose();
     }
 
@@ -407,7 +405,7 @@ public class ProjectilePredictionRenderer {
      */
     public static void renderPlayerTridentPrediction(
             Player player, ItemStack trident,
-            ClientLevel world, PoseStack matrices,
+            ClientLevel world, PoseStack matrices,SubmitNodeCollector collector,
             Vec3 cameraPos
     ) {
         Vec3 startPos = player.getEyePosition();
@@ -417,7 +415,7 @@ public class ProjectilePredictionRenderer {
                 player,
                 trident,
                 world,
-                matrices,
+                matrices,collector,
                 new float[]{1f, 0.9f, 0.1f, 0.5f},
                 0.1,
                 0.5f,
@@ -425,7 +423,7 @@ public class ProjectilePredictionRenderer {
                 startPos,
                 velocity,
                 false,
-                EntityType.ARROW.getSpawnAABB(0,0,0),
+                EntityTypes.ARROW.getSpawnAABB(0,0,0),
                 _any -> 0.99F
         );
     }

@@ -7,11 +7,14 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.component.FireworkExplosion;
 import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -35,7 +38,7 @@ public record FireworkRocketAdditionalInfo(
         boolean shootAtAngle,
         @Nullable FireworkRocketEntity entity,
         int lifetimeLimit,
-        @Nullable ItemStack fireworkStack,
+        @Nullable ItemInstance fireworkStack,
         float radius,
         float maxDamage,
         List<FireworkExplosion> explosions
@@ -72,7 +75,7 @@ public record FireworkRocketAdditionalInfo(
                 );
     }
     @SuppressWarnings("unchecked")
-    public static FireworkRocketAdditionalInfo of(boolean shootAtAngle, ItemStack fireworkStack) {
+    public static FireworkRocketAdditionalInfo of(boolean shootAtAngle, ItemStackTemplate fireworkStack) {
         int i = 1;
         float radius = 0;
         float explodeDamage = 0;
@@ -116,7 +119,7 @@ public record FireworkRocketAdditionalInfo(
 //            }
             int counter = 5;
             for (LivingEntity livingEntity : atLevel.getEntitiesOfClass(
-                            LivingEntity.class, EntityType.FIREWORK_ROCKET.getSpawnAABB(pos.x,pos.y,pos.z)
+                            LivingEntity.class, EntityTypes.FIREWORK_ROCKET.getSpawnAABB(pos.x,pos.y,pos.z)
                                     .inflate(5.0)
                     )) {
                 if (counter < 0){break;}//avoid too much

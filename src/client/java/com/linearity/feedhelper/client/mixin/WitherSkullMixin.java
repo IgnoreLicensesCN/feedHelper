@@ -9,6 +9,7 @@ import com.linearity.feedhelper.client.utils.projectiletrace.impl.WitherSkullSim
 import com.linearity.feedhelper.config.Configs.ProjectileTraceArgs;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.world.entity.projectile.hurtingprojectile.WitherSkull;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
@@ -23,7 +24,7 @@ import static com.linearity.feedhelper.config.Configs.ProjectileTraceArgs.*;
 @Mixin(WitherSkull.class)
 public class WitherSkullMixin implements IProjectileSimulationSupported {
     @Override
-    public void feedhelper$renderSimulationResult(Minecraft client, PoseStack matrices) {
+    public void feedhelper$renderSimulationResult(Minecraft client, PoseStack matrices, SubmitNodeCollector submitNodeCollector) {
         var skull = (WitherSkull) (Object) this;
         var world = client.level;
         var camera = client.getEntityRenderDispatcher().camera;
@@ -56,7 +57,7 @@ public class WitherSkullMixin implements IProjectileSimulationSupported {
         }
         var color = charged ? WITHER_SKULL_CHARGED_COLOR : WITHER_SKULL_NOT_CHARGED_COLOR;
         var last = renderPath(
-                path,color,color,WITHER_SKULL_BEAM_WIDTH,matrices
+                path,color,color,WITHER_SKULL_BEAM_WIDTH,matrices,submitNodeCollector
         );
         if (last == null) return;
         var hitPos = last.pos().subtract(cameraPos);
@@ -65,14 +66,14 @@ public class WitherSkullMixin implements IProjectileSimulationSupported {
         matrices.translate(hitPos.x, hitPos.y, hitPos.z);
 
         RenderingUtils.renderTransparentSphere(
-                matrices,
+                matrices,submitNodeCollector,
                 0, 0, 0,
                 radius,
                 color,
                 16, 16
         );
         RenderingUtils.renderTransparentSphere(
-                matrices,
+                matrices,submitNodeCollector,
                 0, 0, 0,
                 radius*2,
                 color,

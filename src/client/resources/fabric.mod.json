@@ -25,7 +25,6 @@
   ],
   "depends": {
     "fabricloader": ">=${fabric_loader_version}",
-    "fabric": "*",
     "minecraft": "${minecraft_version}",
     "malilib": ">=0.26.0-"
   }

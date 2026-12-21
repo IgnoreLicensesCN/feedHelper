@@ -2,13 +2,16 @@ package com.linearity.feedhelper.client.utils;
 
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Predicate;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+//import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -39,13 +42,13 @@ public class InventoryUtils {
                 }
                 else
                 {
-                    gameMode.handleInventoryMouseClick(container.containerId, slotNumber, currentHotbarSlot, ClickType.SWAP, mc.player);
+                    gameMode.handleContainerInput(container.containerId, slotNumber, currentHotbarSlot, ContainerInput.SWAP, mc.player);
                 }
 //                System.out.println("swapped to main hand");
             }
             else if (hand == InteractionHand.OFF_HAND)
             {
-                gameMode.handleInventoryMouseClick(container.containerId, slotNumber, 40, ClickType.SWAP, mc.player);
+                gameMode.handleContainerInput(container.containerId, slotNumber, 40, ContainerInput.SWAP, mc.player);
             }
         }
     }
@@ -114,13 +117,13 @@ public class InventoryUtils {
         return ItemStack.isSameItemSameComponents(ref, check);
     }
 
-    public static boolean equipToHandIf(Function<ItemStack,Boolean> ifToEquip, Minecraft client,InteractionHand hand){
+    public static boolean equipToHandIf(Predicate<ItemStack> ifToEquip, Minecraft client, InteractionHand hand){
         if (client == null) return false;
         var player = client.player;
         if (player == null) return false;
 
         for (ItemStack stack:player.containerMenu.getItems()){
-            if (Objects.equals(ifToEquip.apply(stack),true)) {
+            if (Objects.equals(ifToEquip.test(stack),true)) {
                 int slot = InventoryUtils.findSlotWithItem(player.containerMenu,stack,true,false);
                 InventoryUtils.swapSlotToHand(client, slot, hand);
                 return true;

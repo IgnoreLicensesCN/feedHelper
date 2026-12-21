@@ -10,16 +10,15 @@ import com.linearity.feedhelper.client.utils.projectiletrace.impl.AbstractArrowS
 import com.linearity.feedhelper.client.utils.projectiletrace.impl.FireworkSimulator;
 import com.linearity.feedhelper.config.Configs;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Creeper;
-import net.minecraft.world.entity.monster.MagmaCube;
-import net.minecraft.world.entity.monster.Slime;
+import net.minecraft.world.entity.monster.cubemob.AbstractCubeMob;
+import net.minecraft.world.entity.monster.cubemob.MagmaCube;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.hurtingprojectile.DragonFireball;
@@ -49,11 +48,11 @@ import static com.linearity.feedhelper.config.RangingSystemFeatureToggle.SHOW_CR
 public class RangingSystemRelated {
 
     public static final float beamWidth = 0.2f;
-    public static void rangingSystemLoopRendering(Minecraft client,PoseStack matrices,float tickDelta) {
-        renderForPredictEntities(client,matrices,tickDelta);
+    public static void rangingSystemLoopRendering(Minecraft client, PoseStack matrices, SubmitNodeCollector submitNodeCollector, float tickDelta) {
+        renderForPredictEntities(client,matrices,submitNodeCollector,tickDelta);
     }
 
-    public static void renderForPredictEntities(Minecraft client, PoseStack matrices, float tickDelta) {
+    public static void renderForPredictEntities(Minecraft client, PoseStack matrices,SubmitNodeCollector submitNodeCollector, float tickDelta) {
         var world = client.level;
         if (world == null) return;
 
@@ -63,29 +62,29 @@ public class RangingSystemRelated {
         for (Entity entity : world.entitiesForRendering()) {
             if (entity instanceof IProjectileSimulationSupported supported){
                 if (supported.feedhelper$supportsPorjectileSimulation()){
-                    supported.feedhelper$renderSimulationResult(client, matrices);
+                    supported.feedhelper$renderSimulationResult(client, matrices,submitNodeCollector);
                 }
                 continue;
             }
 
             if (entity instanceof DragonFireball fireball) {
-                renderDragonFireballHitRange(client,world,fireball, matrices);
+                renderDragonFireballHitRange(client,world,fireball, matrices,submitNodeCollector);
                 continue;
             }
-            if (entity instanceof Slime slime){
-                renderSlimeJumping(client,world,slime, matrices);
+            if (entity instanceof AbstractCubeMob slime){
+                renderSlimeJumping(client,world,slime, matrices,submitNodeCollector);
                 continue;
             }
             if (entity instanceof Creeper creeper) {
-                renderCreeperBoomRange(client, creeper, matrices, tickDelta);
+                renderCreeperBoomRange(client, creeper, matrices,submitNodeCollector, tickDelta);
                 continue;
             }
             if (entity instanceof SmallFireball smallFireball){
-                renderSmallFireballHitLocation(client,world,smallFireball, matrices);
+                renderSmallFireballHitLocation(client,world,smallFireball, matrices,submitNodeCollector);
                 continue;
             }
             if (entity instanceof Player player){
-                renderPlayerWeaponPrediction(world,player, matrices, tickDelta);
+                renderPlayerWeaponPrediction(world,player, matrices,submitNodeCollector, tickDelta);
                 continue;
             }
         }
@@ -94,7 +93,7 @@ public class RangingSystemRelated {
     public static void renderSmallFireballHitLocation(Minecraft client,
                                                       ClientLevel world,
                                                       SmallFireball fireball,
-                                                      PoseStack matrices
+                                                      PoseStack matrices,SubmitNodeCollector collector
     ) {
         var camera = client.getEntityRenderDispatcher().camera;
         if (camera == null) return;
@@ -121,7 +120,7 @@ public class RangingSystemRelated {
         int lonDivisions = 16;
 
         // 渲染半透明球
-        RenderingUtils.renderTransparentSphere(matrices, 0, 0, 0, radius, color,
+        RenderingUtils.renderTransparentSphere(matrices,collector, 0, 0, 0, radius, color,
                 latDivisions, lonDivisions);
 
         matrices.popPose();
@@ -130,7 +129,7 @@ public class RangingSystemRelated {
         Vec3 start = fireball.position().subtract(cameraPos);
         Vec3 end = hitPos.subtract(cameraPos);
         float beamWidth = 0.05f; // 光束宽度
-        RenderingUtils.renderBeam(matrices, start, end, color, beamWidth);
+        RenderingUtils.renderBeam(matrices,collector, start, end, color, beamWidth);
     }
 
     public static List<ProjectileState> predictArrowPath(AbstractArrow arrow, int maxTicks) {
@@ -171,7 +170,7 @@ public class RangingSystemRelated {
         List<ProjectileState> path = new LinkedList<>();
         ProjectileState state = startState;
         for (int tick = 0; tick < maxTicks; tick++) {
-            if (state.hitResult().getType() != HitResult.Type.MISS) {
+            if (state.hitResult() != null && state.hitResult().getType() != HitResult.Type.MISS) {
                 break;
             }
             var nextState = simulator.simulateNextTick(context, state);
@@ -187,7 +186,7 @@ public class RangingSystemRelated {
     public static void renderPlayerWeaponPrediction(
             ClientLevel world,
             Player player,
-            PoseStack matrices,
+            PoseStack matrices,SubmitNodeCollector collector,
             float tickDelta) {
         if (player == null || world == null) return;
 
@@ -201,18 +200,18 @@ public class RangingSystemRelated {
             if (stack.isEmpty()) continue;
 
             if (stack.getItem() instanceof BowItem) {
-                renderPlayerBowPrediction(player, stack, world, matrices, cameraPos);
+                renderPlayerBowPrediction(player, stack, world, matrices,collector, cameraPos);
             } else if (stack.getItem() instanceof CrossbowItem) {
-                renderPlayerCrossbowPrediction(player, stack, world, matrices, cameraPos,tickDelta);
+                renderPlayerCrossbowPrediction(player, stack, world, matrices,collector, cameraPos,tickDelta);
             } else if (stack.getItem() instanceof TridentItem) {
-                renderPlayerTridentPrediction(player, stack, world, matrices, cameraPos);
+                renderPlayerTridentPrediction(player, stack, world, matrices,collector, cameraPos);
             }
         }
     }
     public static void renderEndPointDefault(
             ProjectileState state,
             float[] color,
-            PoseStack matrices
+            PoseStack matrices,SubmitNodeCollector collector
     ){
         var camera = Minecraft.getInstance().getEntityRenderDispatcher().camera;
         if (camera == null) return;
@@ -221,7 +220,7 @@ public class RangingSystemRelated {
         float radius = 0.5f; // 小球半径
         matrices.pushPose();
         matrices.translate(hitPos.x, hitPos.y, hitPos.z);
-        RenderingUtils.renderTransparentSphere(matrices, 0, 0, 0, radius, color, 8, 8);
+        RenderingUtils.renderTransparentSphere(matrices,collector, 0, 0, 0, radius, color, 8, 8);
         matrices.popPose();
     }
     public static @Nullable ProjectileState /*lastState*/ renderPath(
@@ -229,7 +228,8 @@ public class RangingSystemRelated {
             final float[] color,
             final float[] firedColor,
             float beamWidth,
-            PoseStack matrices
+            PoseStack matrices,
+            SubmitNodeCollector submitNodeCollector
     ){
         if (path.isEmpty()) return null;
         var camera = Minecraft.getInstance().getEntityRenderDispatcher().camera;
@@ -246,6 +246,7 @@ public class RangingSystemRelated {
             nextState = pathIterator.next();
             RenderingUtils.renderBeam(
                     matrices,
+                    submitNodeCollector,
                     currentState.pos().subtract(cameraPos),
                     nextState.pos().subtract(cameraPos),
                     nextState.onFire()?firedColor:color,
@@ -258,7 +259,7 @@ public class RangingSystemRelated {
 
     public static void renderCreeperBoomRange(Minecraft client,
                                               Creeper creeper,
-                                              PoseStack matrices,
+                                              PoseStack matrices,SubmitNodeCollector collector,
                                               float tickDelta) {
         if (!SHOW_CREEPER_RANGE.getBooleanValue()) {
             return;
@@ -287,87 +288,88 @@ public class RangingSystemRelated {
 
         int latDivisions = 16;
         int lonDivisions = 16;
-        RenderingUtils.renderTransparentSphere(matrices, 0, 0, 0, radius, color, latDivisions, lonDivisions);
-        RenderingUtils.renderTransparentSphere(matrices, 0, 0, 0, radius*2, color, latDivisions, lonDivisions);
+        RenderingUtils.renderTransparentSphere(matrices,collector, 0, 0, 0, radius, color, latDivisions, lonDivisions);
+        RenderingUtils.renderTransparentSphere(matrices,collector, 0, 0, 0, radius*2, color, latDivisions, lonDivisions);
         matrices.popPose();
     }
 
 
     public static void renderSlimeJumping(Minecraft client,
                                           ClientLevel world,
-                                          Slime slime,
-                                          PoseStack matrices) {
+                                          AbstractCubeMob slime,
+                                          PoseStack matrices,
+                                          SubmitNodeCollector collector) {
 
         float[] color = slime instanceof MagmaCube
                 ? new float[]{1.f, 0xa5 / 255.f, 0x50 / 255.f, 1f}
                 : new float[]{0f, 1f, 0f, 1f};
 
-        MultiBufferSource.BufferSource provider = client.renderBuffers().bufferSource();
-        VertexConsumer consumer = provider.getBuffer(RenderTypes.lines());
+        collector.submitCustomGeometry(
+                matrices,RenderTypes.lines(),((pose, consumer) -> {
 
-        Vec3 startPos = slime.position();
-        Vec3 velocity = slime.getDeltaMovement();
+                    Vec3 startPos = slime.position();
+                    Vec3 velocity = slime.getDeltaMovement();
 
-        double gravity = 0.08;
-        double drag = 0.98;
-        int maxTicks = 40; // 2秒预测
+                    double gravity = 0.08;
+                    double drag = 0.98;
+                    int maxTicks = 40; // 2秒预测
 
-        Vec3 pos = startPos;
-        Vec3 vel = velocity;
-        var camera = client.getEntityRenderDispatcher().camera;
-        if (camera == null) return;
-        var cameraPos = camera.position();
+                    Vec3 pos = startPos;
+                    Vec3 vel = velocity;
+                    var camera = client.getEntityRenderDispatcher().camera;
+                    if (camera == null) return;
+                    var cameraPos = camera.position();
 
-        List<Vec3> trajectory = new ArrayList<>();
-        trajectory.add(pos);
+                    List<Vec3> trajectory = new ArrayList<>();
+                    trajectory.add(pos);
 
-        for (int i = 0; i < maxTicks; i++) {
-            // 预测下一位置
-            Vec3 nextPos = pos.add(vel);
+                    for (int i = 0; i < maxTicks; i++) {
+                        // 预测下一位置
+                        Vec3 nextPos = pos.add(vel);
 
-            // 检查方块碰撞（近似，只检测垂直）
-            BlockPos blockBelow = new BlockPos(
-                    (int)Math.floor(nextPos.x),
-                    (int)Math.floor(nextPos.y - 0.01),
-                    (int)Math.floor(nextPos.z)
-            );
-            if (!world.isEmptyBlock(blockBelow)) {
-                // 落地，停止预测
-                nextPos = new Vec3(nextPos.x, Math.ceil(nextPos.y), nextPos.z);
-                trajectory.add(nextPos);
-                break;
-            }
+                        // 检查方块碰撞（近似，只检测垂直）
+                        BlockPos blockBelow = new BlockPos(
+                                (int)Math.floor(nextPos.x),
+                                (int)Math.floor(nextPos.y - 0.01),
+                                (int)Math.floor(nextPos.z)
+                        );
+                        if (!world.isEmptyBlock(blockBelow)) {
+                            // 落地，停止预测
+                            nextPos = new Vec3(nextPos.x, Math.ceil(nextPos.y), nextPos.z);
+                            trajectory.add(nextPos);
+                            break;
+                        }
 
-            trajectory.add(nextPos);
+                        trajectory.add(nextPos);
 
-            // 更新速度
-            vel = new Vec3(vel.x * drag, vel.y - gravity, vel.z * drag);
+                        // 更新速度
+                        vel = new Vec3(vel.x * drag, vel.y - gravity, vel.z * drag);
 
-            pos = nextPos;
-        }
+                        pos = nextPos;
+                    }
 
-        if (trajectory.size() < 2){return;}
-        // 渲染轨迹
-        for (int i = 0; i < trajectory.size() - 1; i++) {
-            Vec3 from = trajectory.get(i).subtract(cameraPos);
-            Vec3 to = trajectory.get(i + 1).subtract(cameraPos);
-            putLine(consumer, matrices.last().pose(), 0, 0, 0,
-                    new Vector3f((float) from.x, (float) from.y, (float) from.z),
-                    new Vector3f((float) to.x, (float) to.y, (float) to.z),
-                    color);
-        }
+                    if (trajectory.size() < 2){return;}
+                    // 渲染轨迹
+                    for (int i = 0; i < trajectory.size() - 1; i++) {
+                        Vec3 from = trajectory.get(i).subtract(cameraPos);
+                        Vec3 to = trajectory.get(i + 1).subtract(cameraPos);
+                        putLine(consumer, matrices.last().pose(), 0, 0, 0,
+                                new Vector3f((float) from.x, (float) from.y, (float) from.z),
+                                new Vector3f((float) to.x, (float) to.y, (float) to.z),
+                                color);
+                    }
 
-        // 落点Box
-        Vec3 landingPos = trajectory.getLast();
-        AABB landingBox = slime.getBoundingBox().move(landingPos.subtract(slime.position()));
-        renderBoxLines(landingBox, matrices, consumer, color, cameraPos);
-
-        provider.endLastBatch();
+                    // 落点Box
+                    Vec3 landingPos = trajectory.getLast();
+                    AABB landingBox = slime.getBoundingBox().move(landingPos.subtract(slime.position()));
+                    renderBoxLines(landingBox, matrices, consumer, color, cameraPos);
+                })
+        );
     }
 
     public static void renderDragonFireballHitRange(Minecraft client,
                                                     ClientLevel world,DragonFireball fireball,
-                                                    PoseStack matrices) {
+                                                    PoseStack matrices, SubmitNodeCollector collector) {
         var camera = client.getEntityRenderDispatcher().camera;
         if (camera == null) return;
         var cameraPos = camera.position();
@@ -385,12 +387,12 @@ public class RangingSystemRelated {
 
         int latDivisions = 16;  // 纬度分割数
         int lonDivisions = 16;  // 经度分割数
-        RenderingUtils.renderTransparentSphere(matrices, 0, 0, 0, radius, color,
+        RenderingUtils.renderTransparentSphere(matrices,collector, 0, 0, 0, radius, color,
                 latDivisions, lonDivisions);
 
         matrices.popPose();
 
-        RenderingUtils.renderBeam(matrices,
+        RenderingUtils.renderBeam(matrices,collector,
                 fireball.position().subtract(cameraPos),
                 hitPos.subtract(cameraPos),
                 color,

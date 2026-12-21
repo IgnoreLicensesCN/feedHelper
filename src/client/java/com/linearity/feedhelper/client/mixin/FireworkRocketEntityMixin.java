@@ -9,6 +9,7 @@ import com.linearity.feedhelper.client.utils.projectiletrace.additionalinfo.Fire
 import com.linearity.feedhelper.config.Configs;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
@@ -26,7 +27,7 @@ import static com.linearity.feedhelper.config.Configs.ProjectileTraceArgs.FIREWO
 public class FireworkRocketEntityMixin implements IProjectileSimulationSupported {
 
     @Override
-    public void feedhelper$renderSimulationResult(Minecraft client, PoseStack matrices) {
+    public void feedhelper$renderSimulationResult(Minecraft client, PoseStack matrices, SubmitNodeCollector submitNodeCollector) {
         var camera = client.getEntityRenderDispatcher().camera;
         if (camera == null) return;
         var cameraPos = camera.position();
@@ -69,14 +70,14 @@ public class FireworkRocketEntityMixin implements IProjectileSimulationSupported
         );
         int pathSize = Math.min(Configs.ProjectileTraceArgs.FIREWORK_PREDICATE_TICKS,canHoldTicks);
         float[] color = getFireworkBeamColor(fireworkStack);
-        var last = renderPath(predictFireworkPath(context, startState,pathSize),color,color,FIREWORK_BEAM_WIDTH,matrices);
+        var last = renderPath(predictFireworkPath(context, startState,pathSize),color,color,FIREWORK_BEAM_WIDTH,matrices,submitNodeCollector);
         if (last == null) {
             return;
         }
         matrices.pushPose();
         Vec3 hitPos = last.pos()
                 .subtract(cameraPos);
-        renderFireworkSphere(matrices, hitPos, info.radius(), color, 16);
+        renderFireworkSphere(matrices,submitNodeCollector, hitPos, info.radius(), color, 16);
         info.submitExplodeHitEntityResults(world, last.hitResult().getLocation());
 //        renderAdditionalFireworkPrediction(world, matrices, cameraPos, info, context, last, color, beamWidth);
         matrices.popPose();

@@ -1,5 +1,6 @@
 package com.linearity.feedhelper.client.mixin;
 
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -68,7 +69,7 @@ public class ClientPlayerInteractionManagerMixin {
                 var fluid = world.getBlockState(checkPos).getFluidState().getType();
                 if (fluid == Fluids.LAVA || fluid == Fluids.FLOWING_LAVA){
                     interactionManager.useItemOn(player, InteractionHand.OFF_HAND, new BlockHitResult(
-                            pos.getCenter(),
+                            Vec3.atCenterOf(pos),
                             side.getOpposite(),
                             checkPos,
                             false

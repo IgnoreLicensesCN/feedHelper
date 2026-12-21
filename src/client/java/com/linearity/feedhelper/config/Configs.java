@@ -7,7 +7,8 @@ import fi.dy.masa.malilib.config.*;
 import fi.dy.masa.malilib.config.options.*;
 import fi.dy.masa.malilib.hotkeys.IHotkey;
 import fi.dy.masa.malilib.util.FileUtils;
-import fi.dy.masa.malilib.util.JsonUtils;
+import fi.dy.masa.malilib.util.data.json.JsonUtils;
+//import fi.dy.masa.malilib.util.JsonUtils;
 
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -38,9 +39,9 @@ public class Configs implements IConfigHandler {
 //    }
 
     public static void loadFromFile() {
-        Path configFile = FileUtils.getConfigDirectoryAsPath().resolve(MOD_ID+".json");
+        Path configFile = FileUtils.getConfigDirectory().resolve(MOD_ID+".json");
         if (Files.exists(configFile, new LinkOption[0]) && Files.isReadable(configFile)) {
-            JsonElement element = JsonUtils.parseJsonFileAsPath(configFile);
+            JsonElement element = JsonUtils.parseJsonFile(configFile);
             if (element != null && element.isJsonObject()) {
                 JsonObject root = element.getAsJsonObject();
                 ConfigUtils.readConfigBase(root, "Fixes", Fixes.OPTIONS);
@@ -83,7 +84,7 @@ public class Configs implements IConfigHandler {
     }
 
     public static void saveToFile() {
-        Path dir = FileUtils.getConfigDirectoryAsPath();
+        Path dir = FileUtils.getConfigDirectory();
         if (!Files.exists(dir)) {
             FileUtils.createDirectoriesIfMissing(dir);
         }
@@ -97,7 +98,7 @@ public class Configs implements IConfigHandler {
             ConfigUtils.writeConfigBase(root, "Lists", Lists.OPTIONS);
             ConfigUtils.writeHotkeyToggleOptions(root, "DisableHotkeys", "DisableToggles", Disable.OPTIONS);
             ConfigUtils.writeHotkeyToggleOptions(root, "TweakHotkeys", "TweakToggles", FeatureToggle.VALUES);
-            JsonUtils.writeJsonToFileAsPath(root, dir.resolve(MOD_ID+".json"));
+            JsonUtils.writeJsonToFile(root, dir.resolve(MOD_ID+".json"));
         } else {
             LOGGER.error("saveToFile(): Config Folder '{}' does not exist!", dir.toAbsolutePath());
         }
@@ -137,6 +138,12 @@ public class Configs implements IConfigHandler {
 
         @Deprecated(forRemoval = true,since = "should separate")
         public static final ConfigInteger PREDICATE_PROJECTILE_TICKS = new ConfigInteger("predicateProjectileTicks",50).apply(GENERIC_KEY);
+        public static final ConfigInteger SELECTED_AREA_MIN_X = new ConfigInteger("selectedAreaMinX",0).apply(GENERIC_KEY);
+        public static final ConfigInteger SELECTED_AREA_MIN_Y = new ConfigInteger("selectedAreaMinY",0).apply(GENERIC_KEY);
+        public static final ConfigInteger SELECTED_AREA_MIN_Z = new ConfigInteger("selectedAreaMinZ",0).apply(GENERIC_KEY);
+        public static final ConfigInteger SELECTED_AREA_MAX_X = new ConfigInteger("selectedAreaMaxX",0).apply(GENERIC_KEY);
+        public static final ConfigInteger SELECTED_AREA_MAX_Y = new ConfigInteger("selectedAreaMaxY",0).apply(GENERIC_KEY);
+        public static final ConfigInteger SELECTED_AREA_MAX_Z = new ConfigInteger("selectedAreaMaxZ",0).apply(GENERIC_KEY);
         public static final ImmutableList<IConfigBase> OPTIONS;
         public static final ImmutableList<IHotkey> HOTKEYS;
 
@@ -154,7 +161,13 @@ public class Configs implements IConfigHandler {
                     AVOID_ELYTRA_COLLISION_MIN_SPEED,
                     ELYTRA_CREATIVE_FLYING_DIRECTION_SPEED,
                     ELYTRA_CREATIVE_SPRINT_SPEED_MULTIPLIER,
-                    PREDICATE_PROJECTILE_TICKS
+                    PREDICATE_PROJECTILE_TICKS,
+                    SELECTED_AREA_MIN_X,
+                    SELECTED_AREA_MIN_Y,
+                    SELECTED_AREA_MIN_Z,
+                    SELECTED_AREA_MAX_X,
+                    SELECTED_AREA_MAX_Y,
+                    SELECTED_AREA_MAX_Z
             );
             HOTKEYS = ImmutableList.of();
         }

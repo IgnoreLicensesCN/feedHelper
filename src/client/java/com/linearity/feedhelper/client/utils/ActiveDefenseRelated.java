@@ -7,7 +7,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Tuple;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -36,6 +35,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
+import oshi.util.tuples.Pair;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -277,7 +277,7 @@ public class ActiveDefenseRelated {
         if (hasShield){
 
             AABB box = player.getBoundingBox().inflate(30);
-            List<Tuple<Double, Entity>> projectilesNearbyCanReachPlayer = new ArrayList<>();
+            List<Pair<Double, Entity>> projectilesNearbyCanReachPlayer = new ArrayList<>();
             AtomicReference<Double> minPredicatedTicksRef = new AtomicReference<>(Double.MAX_VALUE);
             AtomicReference<Entity> minPredicatedEntityRef = new AtomicReference<>();
             AtomicBoolean hasHostileShooter = new AtomicBoolean(false);

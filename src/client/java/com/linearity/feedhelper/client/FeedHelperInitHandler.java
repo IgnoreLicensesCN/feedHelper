@@ -4,14 +4,10 @@ import com.linearity.feedhelper.client.event.ClientTickHandler;
 import com.linearity.feedhelper.client.event.InputHandler;
 import com.linearity.feedhelper.config.Callbacks;
 import com.linearity.feedhelper.config.Configs;
-import com.linearity.feedhelper.gui.GuiConfigs;
 import fi.dy.masa.malilib.config.ConfigManager;
-import fi.dy.masa.malilib.event.InitializationHandler;
 import fi.dy.masa.malilib.event.InputEventHandler;
 import fi.dy.masa.malilib.event.TickHandler;
 import fi.dy.masa.malilib.interfaces.IInitializationHandler;
-import fi.dy.masa.malilib.registry.Registry;
-import fi.dy.masa.malilib.util.data.ModInfo;
 import net.minecraft.client.Minecraft;
 
 import java.nio.file.Path;
@@ -30,7 +26,7 @@ public class FeedHelperInitHandler implements IInitializationHandler {
         InputEventHandler.getInputManager().registerMouseInputHandler(InputHandler.getInstance());
         TickHandler.getInstance().registerClientTickHandler(new ClientTickHandler());
 
-        Callbacks.init(client);
+        Callbacks.init();
     }
 
     @Override

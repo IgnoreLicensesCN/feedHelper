@@ -14,7 +14,7 @@ import fi.dy.masa.malilib.util.data.ModInfo;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -23,10 +23,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.util.Tuple;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.Entity;
@@ -53,9 +53,11 @@ import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import oshi.util.tuples.Pair;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -64,9 +66,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 
 import static com.linearity.feedhelper.client.utils.InventoryUtils.equipToHandIf;
 import static com.linearity.feedhelper.client.utils.RangingSystemRelated.*;
+import static com.linearity.feedhelper.config.Configs.Generic.*;
 
 
 public class FeedhelperClient implements ClientModInitializer {
@@ -93,13 +97,13 @@ public class FeedhelperClient implements ClientModInitializer {
         );//bug with malilib that i have to get a placeholder to make it clickable(the last one is not clickable
 
 
-        WorldRenderEvents.BEFORE_TRANSLUCENT.register((context) -> {
+        LevelRenderEvents.BEFORE_TRANSLUCENT_TERRAIN.register((context) -> {
             var client = Minecraft.getInstance();
-            var matrices = context.matrices();
+            var matrices = context.poseStack();
             float delta = client.getDeltaTracker().getGameTimeDeltaTicks();
 
             if (FeatureToggle.RANGING_SYSTEM.getBooleanValue()){
-                rangingSystemLoopRendering(client, matrices, delta);
+                rangingSystemLoopRendering(client, matrices,context.submitNodeCollector(), delta);
             }
         });
         HudElementRegistry.attachElementBefore(
@@ -129,7 +133,7 @@ public class FeedhelperClient implements ClientModInitializer {
                                         y + RenderingUtils.rectSize,
                                         color
                                 );
-                                drawContext.drawString(
+                                drawContext.text(
                                         font,
                                         text,
                                         x - RenderingUtils.rectSize,
@@ -138,7 +142,7 @@ public class FeedhelperClient implements ClientModInitializer {
                                         false
                                 );
                                 if (!currentHealthLine.isEmpty()) {
-                                    drawContext.drawString(
+                                    drawContext.text(
                                             font,
                                             currentHealthLine,
                                             x - RenderingUtils.rectSize,
@@ -148,7 +152,7 @@ public class FeedhelperClient implements ClientModInitializer {
                                     );
                                 }
                                 if (!expectHitHealthLine.isEmpty()) {
-                                    drawContext.drawString(
+                                    drawContext.text(
                                             font,
                                             expectHitHealthLine,
                                             x - RenderingUtils.rectSize,
@@ -207,15 +211,15 @@ public class FeedhelperClient implements ClientModInitializer {
                     BlockState centerState = world.getBlockState(center);
                     if (centerState.getFluidState().is(FluidTags.LAVA)){continue;}
                     BlockHitResult hitResult;
-                    Tuple<BlockPos,Direction>[] pairs = new Tuple[]{
-                            new Tuple<>(center.above(),Direction.UP),
-                            new Tuple<>(center.below(),Direction.DOWN),
-                            new Tuple<>(center.north(),Direction.NORTH),
-                            new Tuple<>(center.south(),Direction.SOUTH),
-                            new Tuple<>(center.west(),Direction.WEST),
-                            new Tuple<>(center.east(),Direction.EAST),
+                    Pair<BlockPos,Direction>[] pairs = new Pair[]{
+                            new Pair<>(center.above(),Direction.UP),
+                            new Pair<>(center.below(),Direction.DOWN),
+                            new Pair<>(center.north(),Direction.NORTH),
+                            new Pair<>(center.south(),Direction.SOUTH),
+                            new Pair<>(center.west(),Direction.WEST),
+                            new Pair<>(center.east(),Direction.EAST),
                     };
-                    for (Tuple<BlockPos,Direction> pair : pairs) {
+                    for (var pair : pairs) {
                         if (placedPos.contains(pair.getA())) {
                             continue;
                         }
@@ -224,7 +228,7 @@ public class FeedhelperClient implements ClientModInitializer {
                         }
                         if (world.getBlockState(pair.getA()).getFluidState().is(FluidTags.LAVA)) {
                             hitResult = new BlockHitResult(
-                                    pair.getA().getCenter(),
+                                    new Vec3(pair.getA().getX() + 0.5F,pair.getA().getY() + 0.5F,pair.getA().getZ() + 0.5F),
                                     pair.getB(),
                                     center,
                                     false
@@ -303,7 +307,7 @@ public class FeedhelperClient implements ClientModInitializer {
                         // 判断火把是否能放
                         if (((AbstractBlockAccessor)blockItem.getBlock()).invokeCanPlaceAt(targetState, world, targetPos)) {
                             BlockHitResult hitResult = new BlockHitResult(
-                                    targetPos.getCenter(),
+                                    Vec3.atCenterOf(targetPos),
                                     dir,
                                     center,
                                     false
@@ -348,7 +352,7 @@ public class FeedhelperClient implements ClientModInitializer {
 
 
 // simulate interact
-            interactionManager.interact(player, animal, InteractionHand.MAIN_HAND);
+            interactionManager.interact(player, animal,new EntityHitResult(animal), InteractionHand.MAIN_HAND);
 //            return; //feed a lot
         }
     }
@@ -374,6 +378,74 @@ public class FeedhelperClient implements ClientModInitializer {
         var animal = animals.getFirst();
         interactionManager.attack(player, animal);
     }
+    public static class ToolCanInstantBreakBlockPredicate implements Predicate<ItemStack> {
+        public static final ToolCanInstantBreakBlockPredicate INSTANCE = new ToolCanInstantBreakBlockPredicate();
+        public BlockState state = Blocks.AIR.defaultBlockState();
+        public BlockPos pos = new BlockPos(0,0,0);
+
+        @Override
+        public boolean test(ItemStack stack) {
+            var player = Minecraft.getInstance().player;
+            if (player == null) return false;
+            var world = player.level();
+            return getBreakProgress(player,state,world,pos) >= 1;
+        }
+    }
+    public static void tryInstantBreakInRange(){
+        var client = Minecraft.getInstance();
+        var player = client.player;
+        var world = client.level;
+        var interactionManager = client.gameMode;
+        if (player == null || world == null || interactionManager == null) return;
+        double reach = player.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE);
+
+        BlockPos playerPos = player.blockPosition();
+
+        int radius = (int) Math.ceil(reach);
+
+        BlockPos.MutableBlockPos mutable = new BlockPos.MutableBlockPos();
+        var minX = Math.min(SELECTED_AREA_MIN_X.getIntegerValue(),SELECTED_AREA_MAX_X.getIntegerValue());
+        var maxX = Math.max(SELECTED_AREA_MIN_X.getIntegerValue(),SELECTED_AREA_MAX_X.getIntegerValue());
+
+        var minY = Math.min(SELECTED_AREA_MIN_Y.getIntegerValue(),SELECTED_AREA_MAX_Y.getIntegerValue());
+        var maxY = Math.max(SELECTED_AREA_MIN_Y.getIntegerValue(),SELECTED_AREA_MAX_Y.getIntegerValue());
+
+        var minZ = Math.min(SELECTED_AREA_MIN_Z.getIntegerValue(),SELECTED_AREA_MAX_Z.getIntegerValue());
+        var maxZ = Math.max(SELECTED_AREA_MIN_Z.getIntegerValue(),SELECTED_AREA_MAX_Z.getIntegerValue());
+
+        ToolCanInstantBreakBlockPredicate.INSTANCE.pos = mutable;
+        for (int yOffset = 0; yOffset <= radius; yOffset++) {
+            for (int xOffset = -radius; xOffset <= radius; xOffset++) {
+                for (int zOffset = -radius; zOffset <= radius; zOffset++) {
+                    if (xOffset * xOffset + yOffset*yOffset + zOffset*zOffset > radius * radius){continue;}
+                    mutable.setWithOffset(playerPos,xOffset, yOffset, zOffset);
+                    if (minX <= mutable.getX() && mutable.getX() <= maxX
+                            && minY <= mutable.getY() && mutable.getY() <= maxY
+                            && minZ <= mutable.getZ() && mutable.getZ() <= maxZ
+                    ){
+                        player.connection.send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, mutable, player.getDirection(), /*i*/0));
+//                        var state = world.getBlockState(mutable);
+//                        if (/*(player.getMainHandItem().is(ItemTags.PICKAXES) && state.is(BlockTags.MINEABLE_WITH_PICKAXE))
+//                                || (player.getMainHandItem().is(ItemTags.AXES) && state.is(BlockTags.MINEABLE_WITH_AXE))
+//                                || (player.getMainHandItem().is(ItemTags.SHOVELS) && state.is(BlockTags.MINEABLE_WITH_SHOVEL))
+//                                || (player.getMainHandItem().is(ItemTags.HOES) && state.is(BlockTags.MINEABLE_WITH_HOE))
+//                                || state.getDestroySpeed(world,mutable) == 0
+//                                || */state.getDestroyProgress(player, player.level(), mutable) >= 1.0F
+//                        ){
+//                            interactionManager.startDestroyBlock(mutable, player.getDirection());
+//                        }
+                        /*ToolCanInstantBreakBlockPredicate.INSTANCE.state = world.getBlockState(mutable);*/
+//                        if (/*ToolCanInstantBreakBlockPredicate.INSTANCE.test(player.getMainHandItem())*/
+//                                player.hasCorrectToolForDrops()
+//                                || equipToHandIf(ToolCanInstantBreakBlockPredicate.INSTANCE,client,InteractionHand.MAIN_HAND)
+//                        ){
+//                            interactionManager.startDestroyBlock(mutable, player.getDirection());
+//                        }
+                    }
+                }
+            }
+        }
+    }
 
     public static void tryFarm(Minecraft client) {
         var player = client.player;
@@ -393,6 +465,7 @@ public class FeedhelperClient implements ClientModInitializer {
             for (int y = -radius; y <= radius; y++) {
                 for (int x = -radius; x <= radius; x++) {
                     for (int z = -radius; z <= radius; z++) {
+                        if (x * x + y * y + z * z > radius * radius) continue;
 
                         mutable.set(playerPos.getX() + x, playerPos.getY() + y, playerPos.getZ() + z);
 
@@ -403,7 +476,7 @@ public class FeedhelperClient implements ClientModInitializer {
                             for (Map.Entry<BlockPos, Item> entry : placesToPlantWithItems.entrySet()) {
                                 if (equipSeedToOffhand(player, entry.getValue(),client)) {
                                     BlockHitResult hit = new BlockHitResult(
-                                            entry.getKey().above().getCenter(),
+                                            Vec3.atCenterOf(entry.getKey().above()),
                                             Direction.UP,
                                             entry.getKey(),
                                             false
@@ -517,14 +590,14 @@ public class FeedhelperClient implements ClientModInitializer {
                         }
 
                         if (player.getMainHandItem().is(ItemTags.HOES)){
-                            if (block instanceof LeavesBlock leavesBlock  && getBreakTimeTicks(player,state,world,mutable) == 1) {
+                            if (block instanceof LeavesBlock leavesBlock  && getBreakProgress(player,state,world,mutable) == 1) {
                                 interactionManager.startDestroyBlock(mutable, player.getDirection());
                             }
                         }
                         if (y >= 0){
                             if (player.getMainHandItem().is(ItemTags.SHOVELS)) {
                                 if (Objects.equals(player.getOffhandItem().getItem(),block.asItem())
-                                        && getBreakTimeTicks(player,state,world,mutable) == 1
+                                        && getBreakProgress(player,state,world,mutable) >= 1
                                 ) {
                                     interactionManager.startDestroyBlock(mutable, player.getDirection());
                                 }
@@ -532,7 +605,7 @@ public class FeedhelperClient implements ClientModInitializer {
                             if (player.getMainHandItem().is(ItemTags.PICKAXES)) {
                                 if (
                                         Objects.equals(player.getOffhandItem().getItem(),block.asItem())
-                                                && getBreakTimeTicks(player,state,world,mutable) == 1
+                                                && getBreakProgress(player,state,world,mutable) >= 1
                                 ) {
                                     interactionManager.startDestroyBlock(mutable, player.getDirection());
                                 }
@@ -585,7 +658,7 @@ public class FeedhelperClient implements ClientModInitializer {
             AABB box = player.getBoundingBox().inflate(reach);
             var sheepList = client.level.getEntitiesOfClass(Sheep.class, box, s -> !s.isSheared() && !s.isBaby());
             for (Sheep sheep : sheepList) {
-                client.gameMode.interact(player, sheep, InteractionHand.OFF_HAND);
+                client.gameMode.interact(player, sheep,new EntityHitResult(sheep), InteractionHand.OFF_HAND);
             }
         }
     }
@@ -702,7 +775,7 @@ public class FeedhelperClient implements ClientModInitializer {
                 if (!player.getOffhandItem().is(Items.WATER_BUCKET)) {
                     storedStackToTurnBack.set(offHandStack);
                     InventoryUtils.swapSlotToHand(mc, slot.get(),InteractionHand.OFF_HAND);
-                    player.displayClientMessage(Component.translatable("feedhelper.placeWaterPreventDamage.found_water_bucket"),true);
+                    player.sendOverlayMessage(Component.translatable("feedhelper.placeWaterPreventDamage.found_water_bucket"));
                 }
 
                 for (int i = 0; i < 5; i++) {
@@ -725,7 +798,7 @@ public class FeedhelperClient implements ClientModInitializer {
                                 runOnNextTickQueue.add(() -> forceSneakingFlag.set(false));
 
                                 if (mc.player != null) {
-                                    mc.player.displayClientMessage(Component.translatable("feedhelper.placeWaterPreventDamage.tried"),true);
+                                    mc.player.sendOverlayMessage(Component.translatable("feedhelper.placeWaterPreventDamage.tried"));
                                 }
 
                                 //a kind of cheat?
@@ -757,7 +830,7 @@ public class FeedhelperClient implements ClientModInitializer {
                             player.setXRot(+90.F);
                             interactionManager.useItem(player,InteractionHand.OFF_HAND);
 
-                            player.displayClientMessage(Component.translatable("feedhelper.placeWaterPreventDamage.tried"),true);
+                            player.sendOverlayMessage(Component.translatable("feedhelper.placeWaterPreventDamage.tried"));
 
                             //a kind of cheat?
                             networkHandler.send(
@@ -802,15 +875,8 @@ public class FeedhelperClient implements ClientModInitializer {
         }));
     }
 
-    public static int getBreakTimeTicks(Player player, BlockState state, Level world, BlockPos pos) {
-        float hardness = state.getDestroySpeed(world, pos);
-        if (hardness < 0) return Integer.MAX_VALUE; // 无法破坏
-
-        float speed = player.getDestroySpeed(state);
-        float breakTimeTicks = hardness * 1.5f / speed;
-
-        // 四舍五入为整数 tick
-        return Math.max(1, Math.round(breakTimeTicks));
+    public static float getBreakProgress(Player player, BlockState state, Level world, BlockPos pos) {
+        return state.getDestroyProgress(player, world, pos);
     }
 
 }

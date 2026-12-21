@@ -5,8 +5,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
@@ -70,7 +71,7 @@ public class RenderingUtils {
 
 
     public static Vec3 worldToScreen(Minecraft client, Vec3 worldPos) {
-        Camera camera = client.gameRenderer.getMainCamera();
+        Camera camera = client.gameRenderer.mainCamera();
         Vec3 camPos = camera.position(); // 摄像机位置
         Quaternionf rotation = camera.rotation(); // 摄像机旋转
 
@@ -120,38 +121,40 @@ public class RenderingUtils {
         return new Vec3(screenX, screenY, ndcZ);
     }
 
-    public static void drawRect(GuiGraphics context, int x1, int y1, int x2, int y2, int argb) {
-        context.vLine(x1,y1,y2,argb);
-        context.vLine(x2,y1,y2,argb);
-        context.hLine(x1,x2,y1,argb);
-        context.hLine(x1,x2,y2,argb);
+    public static void drawRect(GuiGraphicsExtractor context, int x1, int y1, int x2, int y2, int argb) {
+        context.verticalLine(x1,y1,y2,argb);
+        context.verticalLine(x2,y1,y2,argb);
+        context.horizontalLine(x1,x2,y1,argb);
+        context.horizontalLine(x1,x2,y2,argb);
 
     }
 
     public static void renderTransparentSphere(PoseStack matrices,
+                                               SubmitNodeCollector collector,
                                                double x, double y, double z,
                                                float radius, float[] color,
                                                int latDivisions, int lonDivisions) {
 // 获取线框层
 
-        MultiBufferSource.BufferSource provider = Minecraft.getInstance().renderBuffers().bufferSource();
+        collector.submitCustomGeometry(
+                matrices,
+                RenderTypes.lines(),
+                (pose, consumer) -> {
+                    Matrix4f matrix = pose.pose();
 
-        VertexConsumer consumer = provider.getBuffer(RenderTypes.lines());
-        Matrix4f matrix = matrices.last().pose();
-
-        // 设置线宽
-        GL11.glLineWidth(2.f);
+                    // 设置线宽
+                    GL11.glLineWidth(2.f);
 
 
-        for (OutlineBalls.Line line : getSphereLinesCached(radius,latDivisions,lonDivisions)) {
+                    for (OutlineBalls.Line line : getSphereLinesCached(radius,latDivisions,lonDivisions)) {
 
-            Vector3f a = line.a();
-            Vector3f b = line.b();
+                        Vector3f a = line.a();
+                        Vector3f b = line.b();
 
-            putLine(consumer,matrix,x,y,z,a,b,color);
-        }
-
-        provider.endBatch();
+                        putLine(consumer,matrix,x,y,z,a,b,color);
+                    }
+                }
+        );
     }
 
     // 画线段
@@ -191,92 +194,94 @@ public class RenderingUtils {
         return new Vector3f(x, y, z);
     }
 
-    public static void renderBeam(PoseStack matrices, Vec3 start, Vec3 end, float[] color, float width) {
+    private static final RenderType BEACON_BEAM = RenderTypes.beaconBeam(
+            Identifier.fromNamespaceAndPath("minecraft", "textures/entity/beacon_beam.png"),true);
+    public static void renderBeam(PoseStack matrices, SubmitNodeCollector submitNodeCollector, Vec3 start, Vec3 end, float[] color, float width) {
         Minecraft client = Minecraft.getInstance();
-        MultiBufferSource.BufferSource provider = client.renderBuffers().bufferSource();
-        VertexConsumer consumer = provider.getBuffer(RenderTypes.beaconBeam(
-                Identifier.fromNamespaceAndPath("minecraft", "textures/entity/beacon_beam.png"),true));
+        submitNodeCollector.submitCustomGeometry(matrices,
+                BEACON_BEAM,
+                (pose, consumer) -> {
 
-        Vec3 dir = end.subtract(start).normalize();
-        var camera = client.getEntityRenderDispatcher().camera;
-        if (camera == null){
-            return;
-        }
-        float yaw = camera.yRot();
-        float pitch = camera.xRot();
+                    Vec3 dir = end.subtract(start).normalize();
+                    var camera = client.getEntityRenderDispatcher().camera;
+                    if (camera == null){
+                        return;
+                    }
+                    float yaw = camera.yRot();
+                    float pitch = camera.xRot();
 
 // 转成弧度
-        double yawRad = Math.toRadians(-yaw);
-        double pitchRad = Math.toRadians(-pitch);
+                    double yawRad = Math.toRadians(-yaw);
+                    double pitchRad = Math.toRadians(-pitch);
 
 // 摄像机朝向向量
-        Vec3 cameraDir = new Vec3(
-                Math.sin(yawRad) * Math.cos(pitchRad),
-                Math.sin(pitchRad),
-                Math.cos(yawRad) * Math.cos(pitchRad)
-        ).normalize();
+                    Vec3 cameraDir = new Vec3(
+                            Math.sin(yawRad) * Math.cos(pitchRad),
+                            Math.sin(pitchRad),
+                            Math.cos(yawRad) * Math.cos(pitchRad)
+                    ).normalize();
 
-        // 摄像机右向量
-        Vec3 right = dir.cross(cameraDir).normalize().scale(width / 2.0);
-        if (right.lengthSqr() < 1e-6) right = new Vec3(width / 2.0, 0, 0);
+                    // 摄像机右向量
+                    Vec3 right = dir.cross(cameraDir).normalize().scale(width / 2.0);
+                    if (right.lengthSqr() < 1e-6) right = new Vec3(width / 2.0, 0, 0);
 
-        Vec3 up = right.cross(dir).normalize().scale(width / 2.0);
+                    Vec3 up = right.cross(dir).normalize().scale(width / 2.0);
 
-        Matrix4f matrix = matrices.last().pose();
+                    Matrix4f matrix = matrices.last().pose();
 
-        // 八个角点组成柱体
-        Vec3[] corners = new Vec3[]{
-                start.add(right).add(up),
-                start.add(right).subtract(up),
-                start.subtract(right).subtract(up),
-                start.subtract(right).add(up),
-                end.add(right).add(up),
-                end.add(right).subtract(up),
-                end.subtract(right).subtract(up),
-                end.subtract(right).add(up)
-        };
+                    // 八个角点组成柱体
+                    Vec3[] corners = new Vec3[]{
+                            start.add(right).add(up),
+                            start.add(right).subtract(up),
+                            start.subtract(right).subtract(up),
+                            start.subtract(right).add(up),
+                            end.add(right).add(up),
+                            end.add(right).subtract(up),
+                            end.subtract(right).subtract(up),
+                            end.subtract(right).add(up)
+                    };
 
-        // 六个面，每面四个顶点
-        int[][] faces = new int[][]{
-                {0,1,5,4}, // 右面
-                {1,2,6,5}, // 后面
-                {2,3,7,6}, // 左面
-                {3,0,4,7}, // 前面
-                {0,3,2,1}, // 底面
-                {4,5,6,7}  // 顶面
-        };
+                    // 六个面，每面四个顶点
+                    int[][] faces = new int[][]{
+                            {0,1,5,4}, // 右面
+                            {1,2,6,5}, // 后面
+                            {2,3,7,6}, // 左面
+                            {3,0,4,7}, // 前面
+                            {0,3,2,1}, // 底面
+                            {4,5,6,7}  // 顶面
+                    };
 
-        for (int[] face : faces) {
-            consumer.addVertex(matrix, (float) corners[face[0]].x, (float) corners[face[0]].y, (float) corners[face[0]].z)
-                    .setColor(color[0], color[1], color[2], color[3])
-                    .setUv(0f, 0f)
-                    .setOverlay(OverlayTexture.NO_OVERLAY)
-                    .setLight(0xF000F0)
-                    .setNormal(0f,1f,0f);
+                    for (int[] face : faces) {
+                        consumer.addVertex(matrix, (float) corners[face[0]].x, (float) corners[face[0]].y, (float) corners[face[0]].z)
+                                .setColor(color[0], color[1], color[2], color[3])
+                                .setUv(0f, 0f)
+                                .setOverlay(OverlayTexture.NO_OVERLAY)
+                                .setLight(0xF000F0)
+                                .setNormal(0f,1f,0f);
 
-            consumer.addVertex(matrix, (float) corners[face[1]].x, (float) corners[face[1]].y, (float) corners[face[1]].z)
-                    .setColor(color[0], color[1], color[2], color[3])
-                    .setUv(1f, 0f)
-                    .setOverlay(OverlayTexture.NO_OVERLAY)
-                    .setLight(0xF000F0)
-                    .setNormal(0f,1f,0f);
+                        consumer.addVertex(matrix, (float) corners[face[1]].x, (float) corners[face[1]].y, (float) corners[face[1]].z)
+                                .setColor(color[0], color[1], color[2], color[3])
+                                .setUv(1f, 0f)
+                                .setOverlay(OverlayTexture.NO_OVERLAY)
+                                .setLight(0xF000F0)
+                                .setNormal(0f,1f,0f);
 
-            consumer.addVertex(matrix, (float) corners[face[2]].x, (float) corners[face[2]].y, (float) corners[face[2]].z)
-                    .setColor(color[0], color[1], color[2], color[3])
-                    .setUv(1f, 1f)
-                    .setOverlay(OverlayTexture.NO_OVERLAY)
-                    .setLight(0xF000F0)
-                    .setNormal(0f,1f,0f);
+                        consumer.addVertex(matrix, (float) corners[face[2]].x, (float) corners[face[2]].y, (float) corners[face[2]].z)
+                                .setColor(color[0], color[1], color[2], color[3])
+                                .setUv(1f, 1f)
+                                .setOverlay(OverlayTexture.NO_OVERLAY)
+                                .setLight(0xF000F0)
+                                .setNormal(0f,1f,0f);
 
-            consumer.addVertex(matrix, (float) corners[face[3]].x, (float) corners[face[3]].y, (float) corners[face[3]].z)
-                    .setColor(color[0], color[1], color[2], color[3])
-                    .setUv(0f, 1f)
-                    .setOverlay(OverlayTexture.NO_OVERLAY)
-                    .setLight(0xF000F0)
-                    .setNormal(0f,1f,0f);
-        }
-
-        provider.endBatch();
+                        consumer.addVertex(matrix, (float) corners[face[3]].x, (float) corners[face[3]].y, (float) corners[face[3]].z)
+                                .setColor(color[0], color[1], color[2], color[3])
+                                .setUv(0f, 1f)
+                                .setOverlay(OverlayTexture.NO_OVERLAY)
+                                .setLight(0xF000F0)
+                                .setNormal(0f,1f,0f);
+                    }
+                }
+        );
     }
 
 }
