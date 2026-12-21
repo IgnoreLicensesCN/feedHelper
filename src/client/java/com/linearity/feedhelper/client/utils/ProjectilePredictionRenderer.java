@@ -13,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -28,6 +29,8 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.*;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.Iterator;
 import java.util.List;
@@ -156,8 +159,21 @@ public class ProjectilePredictionRenderer {
         );
     }
 
+    public static Vector3f getProjectileShotVectorCrossbow(LivingEntity livingEntity, Vec3 vec3, float f) {
+        Vector3f vector3f = vec3.toVector3f().normalize();
+        Vector3f vector3f2 = new Vector3f(vector3f).cross(new Vector3f(0.0F, 1.0F, 0.0F));
+        if (vector3f2.lengthSquared() <= 1.0E-7) {
+            Vec3 vec32 = livingEntity.getUpVector(1.0F);
+            vector3f2 = new Vector3f(vector3f).cross(vec32.toVector3f());
+        }
+
+        Vector3f vector3f3 = new Vector3f(vector3f).rotateAxis((float) (Math.PI / 2), vector3f2.x, vector3f2.y, vector3f2.z);
+        return new Vector3f(vector3f).rotateAxis(f * (float) (Math.PI / 180.0), vector3f3.x, vector3f3.y, vector3f3.z);
+    }
+
+    private static final RandomSource CROSSBOW_SPREAD_RANDOM = RandomSource.createNewThreadLocalInstance();
     public static void renderPlayerCrossbowPrediction(
-            Player player,
+            Player shooter,
             ItemStack weaponStack,
             ClientLevel world,
             PoseStack matrices,
@@ -177,38 +193,49 @@ public class ProjectilePredictionRenderer {
                         .orElse(false));
 
         float[] angles = multishot ? new float[]{0f, 10f, -10f} : new float[]{0f};
+        float multishotSpreadFactor/*projectile spread*/ = multishot ? 10 : 0;
+        float shootingPower/*shooting power*/ = projectiles.contains(Items.FIREWORK_ROCKET) ? 1.6F : 3.15F;
+        float spreadScale = 1;
+        int listsize = multishot?3:1;
 
-        Vec3 startPos = player.getEyePosition();
-        float yaw = player.getViewYRot(tickDelta);
-        float pitch = player.getViewXRot(tickDelta);
-        double yawRad = Math.toRadians(-yaw);
-        double pitchRad = Math.toRadians(-pitch);
+//        float h = EnchantmentHelper.processProjectileSpread(serverLevel, itemStack, livingEntity, 0.0F);
+        float i = listsize == 1 ? 0.0F : 2.0F * multishotSpreadFactor / (listsize - 1);
+        float j = (listsize - 1) % 2 * i / 2.0F;
+        float k = 1.0F;
 
-        Vec3 look = new Vec3(
-                Math.sin(yawRad) * Math.cos(pitchRad),
-                Math.sin(pitchRad),
-                Math.cos(yawRad) * Math.cos(pitchRad)
-        ).normalize();
+        LivingEntity target = null;
+        for (int itemIndex = 0;itemIndex < projectiles.getItems().size();itemIndex++) {
 
-        Vec3 right = new Vec3(
-                Math.cos(yawRad),
-                0,
-                -Math.sin(yawRad)
-        ).normalize();
-
-        for (ItemStack proj : projectiles.getItems()) {
-            for (float angleDeg : angles) {
-                double angleRad = Math.toRadians(angleDeg);
-                Vec3 rotated = look.scale(Math.cos(angleRad))
-                        .add(right.scale(Math.sin(angleRad)))
-                        .normalize();
-
+            ItemStack proj = projectiles.getItems().get(itemIndex);
+            if (!proj.isEmpty()) {
+                float m = j + k * ((itemIndex + 1) / 2) * i;
+                k = -k;
+                int n = itemIndex;
+                Vector3f vec3f;
+                var startPos = new Vec3(shooter.getX(), shooter.getEyeY() - 0.1F, shooter.getZ());
+                if (target != null) {
+                    double d1 = target.getX() - shooter.getX();
+                    double e1 = target.getZ() - shooter.getZ();
+                    double j1 = Math.sqrt(d1 * d1 + e1 * e1);
+                    double k1 = target.getY(0.3333333333333333) - startPos.y + j1 * 0.2F;
+                    vec3f = getProjectileShotVectorCrossbow(shooter, new Vec3(d1, k1, e1), m);
+                } else {
+                    Vec3 vec3 = shooter.getUpVector(1.0F);
+                    Quaternionf quaternionf = new Quaternionf().setAngleAxis(m * (float) (Math.PI / 180.0), vec3.x, vec3.y, vec3.z);
+                    Vec3 vec32 = shooter.getViewVector(1.0F);
+                    vec3f = vec32.toVector3f().rotate(quaternionf);
+                }
+                var velocity = new Vec3(vec3f.x,vec3f.y,vec3f.z)
+                        .normalize()
+                        .add(CROSSBOW_SPREAD_RANDOM.triangle(0.0, 0.0172275 * spreadScale),
+                                CROSSBOW_SPREAD_RANDOM.triangle(0.0, 0.0172275 * spreadScale),
+                                CROSSBOW_SPREAD_RANDOM.triangle(0.0, 0.0172275 * spreadScale)
+                        )
+                        .scale(shootingPower);
                 boolean isFirework = proj.is(Items.FIREWORK_ROCKET);
-                Vec3 velocity = rotated.scale(isFirework ? 1.6f : 2.5f);
-
                 if (!isFirework) {
                     renderPlayerAbstractArrowPrediction(
-                            player,
+                            shooter,
                             weaponStack,
                             world,
                             matrices,
@@ -217,13 +244,13 @@ public class ProjectilePredictionRenderer {
                             0.5f,
                             cameraPos,
                             startPos,
-                            velocity,
+                            new Vec3(velocity.x, velocity.y, velocity.z),
                             hasFlame(world, weaponStack),
                             EntityType.ARROW.getSpawnAABB(0,0,0),
                             arrowInertiaAtPosFunc(world,0.6F,0.99F)
                     );
                 } else {
-                    renderFireworkPrediction(world, matrices, cameraPos, proj, startPos, velocity, FireworkRocketAdditionalInfo.of(true, proj));
+                    renderFireworkPrediction(world, matrices, cameraPos, proj, startPos, new Vec3(velocity.x, velocity.y, velocity.z), FireworkRocketAdditionalInfo.of(true, proj));
                 }
             }
         }
