@@ -86,6 +86,9 @@
   "feedhelper.config.hotkey.name.elytraBreak": "鞘翅刹车",
   "feedhelper.config.hotkey.prettyName.elytraSpeedDown": "鞘翅刹车",
   "feedhelper.config.hotkey.comment.elytraSpeedDown": "按下将鞘翅刹车",
+  "feedhelper.config.hotkey.name.selectedAreaTryInstantBreak": "选区尝试瞬间破坏",
+  "feedhelper.config.hotkey.prettyName.selectedAreaTryInstantBreak": "选区尝试瞬间破坏",
+  "feedhelper.config.hotkey.comment.selectedAreaTryInstantBreak": "按下时:对于选区(需要配置)内的方块尝试瞬间破坏(如果可行)",
 
   "feedhelper.config.generic.name.elytraMaxSpeed": "鞘翅速度上限",
   "feedhelper.config.generic.prettyName.elytraMaxSpeed": "鞘翅速度上限",

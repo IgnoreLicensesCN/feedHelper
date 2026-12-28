@@ -1,6 +1,7 @@
 package com.linearity.feedhelper.client.utils;
 
 import static com.linearity.feedhelper.config.Configs.Generic.AVOID_ELYTRA_COLLISION_MIN_SPEED;
+import static com.linearity.feedhelper.config.Configs.Generic.AVOID_ELYTRA_COLLISION_TICKS;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
@@ -28,7 +29,7 @@ public class ElytraHelper {
         if (vel.lengthSqr() < minSpeed * minSpeed){return false;}
         var startPos = player.position();
         var currentVelocity = player.getDeltaMovement();
-        Vec3 futurePos = startPos.add(currentVelocity.scale(5));
+        Vec3 futurePos = startPos.add(currentVelocity.scale(AVOID_ELYTRA_COLLISION_TICKS.getIntegerValue()));
 
         BlockHitResult hr = world.clip(new ClipContext(
                 startPos,

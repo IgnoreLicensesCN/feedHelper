@@ -132,11 +132,19 @@ public class Configs implements IConfigHandler {
         public static final ConfigDouble ELYTRA_SPEED_UP_MULTIPLIER = new ConfigDouble("elytraSpeedUpMultiplier", 1.0526315789473684).apply(GENERIC_KEY);
         public static final ConfigDouble ELYTRA_SPEED_DOWN_MULTIPLIER = new ConfigDouble("elytraSpeedDownMultiplier", 0.95).apply(GENERIC_KEY);
         public static final ConfigDouble AVOID_ELYTRA_COLLISION_MIN_SPEED = new ConfigDouble("avoidElytraCollisionMinSpeed",0.1).apply(GENERIC_KEY);
+        public static final ConfigInteger AVOID_ELYTRA_COLLISION_TICKS = new ConfigInteger("avoidElytraCollisionTicks",5).apply(GENERIC_KEY);
         public static final ConfigDouble ELYTRA_CREATIVE_FLYING_DIRECTION_SPEED = new ConfigDouble("elytraCreativeFlyingDirectionSpeed",1.2).apply(GENERIC_KEY);
         public static final ConfigDouble ELYTRA_CREATIVE_SPRINT_SPEED_MULTIPLIER = new ConfigDouble("elytraCreativeFlyingSprintSpeedMultiplier",2).apply(GENERIC_KEY);
 
         @Deprecated(forRemoval = true,since = "should separate")
         public static final ConfigInteger PREDICATE_PROJECTILE_TICKS = new ConfigInteger("predicateProjectileTicks",50).apply(GENERIC_KEY);
+        public static final ConfigInteger SELECTED_AREA_MIN_X = new ConfigInteger("selectedAreaMinX",0).apply(GENERIC_KEY);
+        public static final ConfigInteger SELECTED_AREA_MIN_Y = new ConfigInteger("selectedAreaMinY",0).apply(GENERIC_KEY);
+        public static final ConfigInteger SELECTED_AREA_MIN_Z = new ConfigInteger("selectedAreaMinZ",0).apply(GENERIC_KEY);
+        public static final ConfigInteger SELECTED_AREA_MAX_X = new ConfigInteger("selectedAreaMaxX",0).apply(GENERIC_KEY);
+        public static final ConfigInteger SELECTED_AREA_MAX_Y = new ConfigInteger("selectedAreaMaxY",0).apply(GENERIC_KEY);
+        public static final ConfigInteger SELECTED_AREA_MAX_Z = new ConfigInteger("selectedAreaMaxZ",0).apply(GENERIC_KEY);
+
         public static final ImmutableList<IConfigBase> OPTIONS;
         public static final ImmutableList<IHotkey> HOTKEYS;
 
@@ -152,9 +160,16 @@ public class Configs implements IConfigHandler {
                     ELYTRA_SPEED_UP_MULTIPLIER,
                     ELYTRA_SPEED_DOWN_MULTIPLIER,
                     AVOID_ELYTRA_COLLISION_MIN_SPEED,
+                    AVOID_ELYTRA_COLLISION_TICKS,
                     ELYTRA_CREATIVE_FLYING_DIRECTION_SPEED,
                     ELYTRA_CREATIVE_SPRINT_SPEED_MULTIPLIER,
-                    PREDICATE_PROJECTILE_TICKS
+                    PREDICATE_PROJECTILE_TICKS,
+                    SELECTED_AREA_MIN_X,
+                    SELECTED_AREA_MIN_Y,
+                    SELECTED_AREA_MIN_Z,
+                    SELECTED_AREA_MAX_X,
+                    SELECTED_AREA_MAX_Y,
+                    SELECTED_AREA_MAX_Z
             );
             HOTKEYS = ImmutableList.of();
         }

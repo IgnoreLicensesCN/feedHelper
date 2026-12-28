@@ -34,5 +34,9 @@ public class Callbacks {
             elytraBreak();
             return true;
         }));
+        SELECTED_AREA_TRY_INSTANT_BREAK.getKeybind().setCallback((keyAction, iKeybind) -> {
+            tryInstantBreakInRange();
+            return true;
+        });
     }
 }
